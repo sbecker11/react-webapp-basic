@@ -42,7 +42,7 @@ describe('registration', () => {
     expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/register', expect.anything());
   });
 
-  it('creates the account and lands on the profile', async () => {
+  it('creates the account and lands on the home page', async () => {
     let submitted: unknown;
     mockApi({
       'POST /api/auth/register': (body) => {
@@ -58,7 +58,8 @@ describe('registration', () => {
     await user.type(screen.getByLabelText('Password'), 'correct-horse-battery');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
+    expect(await screen.findByText(`Welcome back, ${alice.displayName}.`)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your profile' })).not.toBeInTheDocument();
     expect(submitted).toEqual({
       displayName: alice.displayName,
       email: alice.email,
