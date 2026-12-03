@@ -5,9 +5,7 @@ import { createPool } from '../src/db.js';
 import { createHealthCheck } from '../src/health.js';
 import { migrate } from '../src/migrate.js';
 import { createAuthService } from '../src/services/auth.js';
-
-const TEST_DATABASE_URL =
-  process.env.DATABASE_URL_TEST ?? 'postgres://postgres:postgres@localhost:5433/basic_test';
+import { TEST_DATABASE_URL } from './testDatabase.js';
 
 /**
  * The real app on a real PostgreSQL test database. Nothing is faked, except that setting
