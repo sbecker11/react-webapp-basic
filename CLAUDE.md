@@ -104,6 +104,8 @@ say why.
   at real data.
 - English only; text is written directly in the pages.
 - Dark theme only; there is no light theme and no theme setting.
+- The API survives the database going away, but it still will not start without it, and
+  `/api/health` does not check the database: it only says the process is up.
 - Rate limiting is in-memory, so it is per process.
 - Migrations run when the API starts, which suits one server process, not several.
 - No production serving of the client build, no CI pipeline, no deployment config.
