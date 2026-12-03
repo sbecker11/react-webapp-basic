@@ -34,6 +34,9 @@ npm run dev
 
 Then open http://localhost:5175.
 
+If `npm run dev` runs before the database is up, the API prints one line saying no database
+answered and stops, instead of a stack trace: run `npm run db:up` and restart `npm run dev`.
+
 To stop: Ctrl-C in the terminal running `npm run dev`, then `npm run db:down`. Or, from any
 terminal, `npm run stop` does both.
 
