@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db.js';
+import { createHealthCheck } from './health.js';
 import { migrate } from './migrate.js';
 import { createAuthService } from './services/auth.js';
 
@@ -15,7 +16,9 @@ if (ran.length) console.log(`Applied migrations: ${ran.join(', ')}`);
 
 const auth = createAuthService({ pool, config });
 
-const server = createApp({ auth, config }).listen(config.port, (error?: Error) => {
+const health = createHealthCheck({ database: () => pool.query('SELECT 1') });
+
+const server = createApp({ auth, health, config }).listen(config.port, (error?: Error) => {
   // Express calls this when listening fails too, and then passes the reason.
   if (error) {
     const inUse = (error as NodeJS.ErrnoException).code === 'EADDRINUSE';

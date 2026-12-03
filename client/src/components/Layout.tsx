@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useServiceDown } from '../status/ServiceStatusContext';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ServiceStatusNotice } from './ServiceStatusNotice';
 
 /** The frame around every page: header and navigation. */
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, sessionKnown, logout } = useAuth();
+  const servicesDown = useServiceDown();
+  // A page loaded during an outage cannot tell who is signed in. Until it can, it offers
+  // neither "Log out" nor "Log in": either one would be a guess.
+  const sessionPending = !user && !sessionKnown && servicesDown;
   const navigate = useNavigate();
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -38,11 +44,16 @@ export function Layout() {
             {user ? (
               <>
                 <NavLink to="/profile">Profile</NavLink>
-                <button type="button" className="btn-link" onClick={() => setConfirmingLogout(true)}>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => setConfirmingLogout(true)}
+                  disabled={servicesDown}
+                >
                   Log out
                 </button>
               </>
-            ) : (
+            ) : sessionPending ? null : (
               <>
                 <NavLink to="/login">Log in</NavLink>
                 <NavLink to="/register">Register</NavLink>
@@ -51,10 +62,12 @@ export function Layout() {
           </nav>
         </div>
       </header>
+      <ServiceStatusNotice />
       <main id="main" className="container">
         <Outlet />
       </main>
-      {confirmingLogout && (
+      {/* An outage that starts while the question is open withdraws it: logging out cannot work. */}
+      {confirmingLogout && !servicesDown && (
         <ConfirmDialog
           title="Log out?"
           confirmLabel="Log out"

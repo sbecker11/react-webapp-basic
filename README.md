@@ -83,8 +83,10 @@ in `.env` (and the two `DATABASE_URL` lines to match `POSTGRES_PORT`).
 ```
 client/src
   pages/        one file per page
-  components/   Layout, FormField, Alert, ConfirmDialog
+  components/   Layout, FormField, Alert, Modal, ConfirmDialog,
+                ServiceStatusNotice (outage dialog)
   auth/         AuthContext (who is signed in), ProtectedRoute
+  status/       ServiceStatusContext (which back-end services are down)
   api/          fetch wrapper and typed API calls
   lib/          form validation, error-code-to-message table
   styles/       tokens.css (colours, spacing; dark only), global.css
@@ -112,7 +114,7 @@ All bodies are JSON. Errors are `{ "error": { "code": "...", "fields"?: { ... } 
 | POST | `/api/auth/logout` | End session |
 | GET | `/api/me` | Current user |
 | PATCH | `/api/me` | Change the name; with `currentPassword`, also the email and password |
-| GET | `/api/health` | Liveness |
+| GET | `/api/health` | Whether the database is up: `{ status, services: { database } }`; 503 while it is down |
 
 ## Design decisions
 
@@ -124,6 +126,13 @@ All bodies are JSON. Errors are `{ "error": { "code": "...", "fields"?: { ... } 
 - **A database outage does not take the API down.** While the database is unreachable each
   request that needs it answers 500 `internal_error`; when it is back, requests work again
   with no restart. The pool's `error` handler in `server/src/db.ts` is what makes this so.
+- **The page says which service is down, and turns off what cannot work.** It asks
+  `/api/health` on load, every 30 seconds (every 5 during an outage), and at once when a call
+  fails. A modal dialog then names what is unavailable: the API server (no usable answer at
+  all) or the database. Log in, Create account, Save changes and Log out are disabled until
+  it is back. Dismissing the dialog leaves a notice under the header. A page loaded during
+  an outage waits instead of showing the visitor as logged out, and picks the session up
+  again by itself afterwards.
 - **Requests are same-origin** through Vite's proxy. `sameSite=lax` on the cookie is the CSRF
   defence.
 - **The server returns error codes; the client owns the wording**, in

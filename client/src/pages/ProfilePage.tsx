@@ -11,6 +11,7 @@ import {
   validateNewPassword,
   validateRequired,
 } from '../lib/validation';
+import { useServiceDown } from '../status/ServiceStatusContext';
 
 /** Server error codes that belong next to one field rather than above the form. */
 const FIELD_FOR_ERROR: Record<string, string> = {
@@ -21,6 +22,7 @@ const FIELD_FOR_ERROR: Record<string, string> = {
 /** Rendered only inside ProtectedRoute, so a user is always present. */
 export function ProfilePage() {
   const { user, updateProfile } = useAuth();
+  const servicesDown = useServiceDown();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [newPassword, setNewPassword] = useState('');
@@ -139,7 +141,7 @@ export function ProfilePage() {
           hint="Needed only to change your email or password."
         />
 
-        <button type="submit" className="btn btn-primary" disabled={submitting || !hasChanges}>
+        <button type="submit" className="btn btn-primary" disabled={submitting || !hasChanges || servicesDown}>
           Save changes
         </button>
       </form>

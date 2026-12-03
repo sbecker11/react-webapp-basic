@@ -70,6 +70,12 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
   Saving the profile is the example: the update and the sign-out of other devices.
 - **Migrations are append-only.** Never edit a file in `server/migrations/` that has been
   applied; add `V002__what_it_does.sql`. The API applies pending migrations when it starts.
+- **Every button that calls the API is disabled during an outage.** Give it
+  `disabled={... || servicesDown}` with `const servicesDown = useServiceDown()`
+  (`client/src/status/ServiceStatusContext.tsx`). A new back-end service gets a probe in
+  `createHealthCheck` (`server/src/server.ts`), a name in `SERVICE_NAMES`
+  (`client/src/api/health.ts`) and its wording in `components/ServiceStatusNotice.tsx`.
+- **Dialogs** are built on `components/Modal.tsx`, which handles focus, Tab and Escape.
 - **Client validation mirrors the server** (`client/src/lib/validation.ts` and
   `server/src/http/validation.ts`). Change both together; the server is the authority.
 
@@ -91,9 +97,12 @@ say why.
 ## Testing
 
 - **Server:** Vitest + supertest against a real PostgreSQL database (`basic_test`). Nothing is
-  faked — see `server/test/helpers.ts`. Tests empty the tables before each case.
+  faked — see `server/test/helpers.ts` — except that `ctx.outage.database = true` makes the
+  health check report the database as down. Tests empty the tables before each case.
 - **Client:** Vitest + React Testing Library in jsdom. `src/test/helpers.tsx` mounts the whole
   app at a URL with a scripted `fetch`. Query by role and label, as a user would.
+  `'GET /api/health': health('database')` scripts an outage; a handler that throws is a
+  request that got no answer. `src/ServiceStatus.test.tsx` covers the outage dialog.
 
 ## Known gaps (not bugs — decide before building on them)
 
@@ -104,8 +113,9 @@ say why.
   at real data.
 - English only; text is written directly in the pages.
 - Dark theme only; there is no light theme and no theme setting.
-- The API survives the database going away, but it still will not start without it, and
-  `/api/health` does not check the database: it only says the process is up.
+- The API survives the database going away, but it still will not start without it.
+- The page cannot tell a stopped API server from a stopped Vite server or a lost network
+  connection: all three show as "API server".
 - Rate limiting is in-memory, so it is per process.
 - Migrations run when the API starts, which suits one server process, not several.
 - No production serving of the client build, no CI pipeline, no deployment config.

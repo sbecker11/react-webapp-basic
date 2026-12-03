@@ -5,9 +5,11 @@ import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
 import { errorMessage } from '../lib/messages';
 import { isValid, validateEmail, validateRequired } from '../lib/validation';
+import { useServiceDown } from '../status/ServiceStatusContext';
 
 export function LoginPage() {
   const { status, user, login } = useAuth();
+  const servicesDown = useServiceDown();
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -61,7 +63,7 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           error={fieldErrors.password}
         />
-        <button type="submit" className="btn btn-primary" disabled={submitting}>
+        <button type="submit" className="btn btn-primary" disabled={submitting || servicesDown}>
           Log in
         </button>
       </form>

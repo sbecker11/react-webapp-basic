@@ -5,9 +5,11 @@ import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
 import { errorMessage } from '../lib/messages';
 import { isValid, validateEmail, validateNewPassword, validateRequired } from '../lib/validation';
+import { useServiceDown } from '../status/ServiceStatusContext';
 
 export function RegisterPage() {
   const { status, user, register } = useAuth();
+  const servicesDown = useServiceDown();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,7 +73,7 @@ export function RegisterPage() {
           error={fieldErrors.password}
           hint="At least 8 characters."
         />
-        <button type="submit" className="btn btn-primary" disabled={submitting}>
+        <button type="submit" className="btn btn-primary" disabled={submitting || servicesDown}>
           Create account
         </button>
       </form>
