@@ -25,7 +25,7 @@ Run from the repository root.
 |---|---|
 | `npm run db:up` | Start PostgreSQL, wait until healthy |
 | `npm run db:down` | Stop PostgreSQL (data is kept) |
-| `npm run dev` | Start PostgreSQL first (`predev` runs `db:up`), then API (port 3002) and web app (port 5175) with reload, then open the app in the browser once the API answers (`BROWSER=none` to skip; the plugin is in `client/vite.config.ts`) |
+| `npm run dev` | Check the ports, start PostgreSQL (both in `predev`), then API (port 3002) and web app (port 5175) with reload, then open the app in the browser once the API answers (`BROWSER=none` to skip; the plugin is in `client/vite.config.ts`) |
 | `npm run dev:stop` | Stop the API and web app that `npm run dev` started, from any terminal. PostgreSQL keeps running |
 | `npm run stop` | Stop everything from any terminal: the dev servers and PostgreSQL. Data is kept |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
@@ -124,6 +124,9 @@ say why.
 - English only; text is written directly in the pages.
 - Dark theme only; there is no light theme and no theme setting.
 - The API survives the database going away, but it still will not start without it.
+- `dev` and `db:up` run `check-ports` first (`server/src/cli/portCheck.ts`) and start nothing if
+  another container or program holds a port they need. It asks Docker, then `lsof` and `ps`;
+  where one is missing it reports less, never blocks more.
 - `dev:stop` and `stop` find the dev servers with `lsof` and `ps`, so they are macOS and Linux
   only. `server/src/cli/processTree.ts` decides what gets stopped: only processes running from
   this folder, and never a shell or the program that launched `npm run dev`. Keep it that way.

@@ -38,6 +38,11 @@ It then opens http://localhost:5175 in your browser, once the API answers. If th
 not answered after ten seconds, the page opens anyway. To start without opening a browser:
 `BROWSER=none npm run dev`.
 
+Before starting anything, `npm run dev` and `npm run db:up` check the ports they are about
+to use. If another project's container or another program holds one, they name it and stop.
+A second `npm run dev` is told the first is still running. This project's own database
+container being up already is fine.
+
 If the API still finds no database when it starts, it prints one line saying so and stops,
 instead of a stack trace: run `npm run db:up` and restart `npm run dev`. It does the same
 when a PostgreSQL answers but refuses the login, which usually means another project's
