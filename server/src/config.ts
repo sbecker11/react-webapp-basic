@@ -7,7 +7,7 @@ dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), qui
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: z.coerce.number().int().positive().default(3000),
+  API_PORT: z.coerce.number().int().positive().default(3002),
   DATABASE_URL: z.string().min(1),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(7),
 });

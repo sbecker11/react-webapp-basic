@@ -11,6 +11,10 @@ task did not ask for.
 - `client/` — React 19 + TypeScript, built with Vite.
 - `server/` — Express 5 + TypeScript. JSON API under `/api`.
 - PostgreSQL 16 runs from `docker-compose.yml`, on host port 5433.
+- Ports are deliberately not the usual defaults (web 5175, API 3002, PostgreSQL 5433),
+  and the Compose project and databases have their own names, so this app runs side by side
+  with react-webapp-plus (5173, 3000, 5432). Do not move them back to the defaults. The
+  session cookie is named `basic_sid` for the same reason: cookies ignore the port.
 - One `.env` at the root configures both sides. `.env.example` documents every variable.
 
 ## Commands
@@ -21,7 +25,7 @@ Run from the repository root.
 |---|---|
 | `npm run db:up` | Start PostgreSQL, wait until healthy |
 | `npm run db:down` | Stop PostgreSQL (data is kept) |
-| `npm run dev` | Start API (port 3000) and web app (port 5173) with reload |
+| `npm run dev` | Start API (port 3002) and web app (port 5175) with reload |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
 | `npm test` | Server tests (need PostgreSQL running), then client tests |

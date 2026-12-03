@@ -16,7 +16,7 @@ describe('registration', () => {
     expect(res.status).toBe(201);
     expect(res.body.user).toMatchObject({ email: alice.email, displayName: alice.displayName });
     expect(JSON.stringify(res.body)).not.toContain(alice.password);
-    expect(res.headers['set-cookie']?.[0]).toMatch(/^sid=.+HttpOnly/i);
+    expect(res.headers['set-cookie']?.[0]).toMatch(/^basic_sid=.+HttpOnly/i);
 
     const me = await browser.get('/api/me');
     expect(me.status).toBe(200);
@@ -32,7 +32,7 @@ describe('registration', () => {
 
   it('stores only a hash of the session token', async () => {
     const res = await ctx.browser().post('/api/auth/register').send(alice);
-    const token = /^sid=([^;]+)/.exec(res.headers['set-cookie']?.[0] ?? '')?.[1];
+    const token = /^basic_sid=([^;]+)/.exec(res.headers['set-cookie']?.[0] ?? '')?.[1];
     const { rows } = await ctx.pool.query('SELECT token_hash FROM sessions');
 
     expect(token).toBeTruthy();

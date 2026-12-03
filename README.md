@@ -32,7 +32,7 @@ npm run db:up
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5175.
 
 ## The seven commands
 
@@ -50,15 +50,33 @@ Then open http://localhost:5173.
 ## How it fits together
 
 ```
-browser ──> Vite dev server :5173 ──/api──> Express :3000 ──> PostgreSQL :5433
+browser ──> Vite dev server :5175 ──/api──> Express :3002 ──> PostgreSQL :5433
 ```
 
-The browser only talks to port 5173. Vite forwards anything under `/api` to Express, so
+The browser only talks to port 5175. Vite forwards anything under `/api` to Express, so
 there is no CORS setup and the login cookie just works. The API creates its database tables
 by itself when it starts.
 
-PostgreSQL is on port 5433 rather than the usual 5432 so it can run next to another
-PostgreSQL, such as the one in react-webapp-plus.
+## Running next to react-webapp-plus
+
+The two apps share nothing, so both can run at the same time. This one stays off the usual
+default ports and leaves them to react-webapp-plus:
+
+| | react-webapp-basic | react-webapp-plus |
+|---|---|---|
+| Web app (`npm run dev`) | http://localhost:5175 | http://localhost:5173 |
+| API (`npm run dev`) | port 3002 | port 3000 |
+| PostgreSQL | port 5433 | port 5432 |
+| Databases | `basic`, `basic_test` | `plus`, `plus_test` |
+| Docker containers | `react-webapp-basic-db-1` | `react-webapp-plus-db-1`, `-mail-1`, `-api-1`, `-web-1` |
+| Mail catcher | none | ports 1025 and 8025 |
+| Everything-in-Docker app | none | http://localhost:8080 |
+| Session cookie | `basic_sid` | `plus_sid` |
+
+You can be signed in to both in the same browser: each app has its own session cookie
+(`basic_sid` here, `plus_sid` there). That matters because browsers share cookies between
+every port on `localhost`. To move this app to other ports, change `WEB_PORT`, `API_PORT` and `POSTGRES_PORT`
+in `.env` (and the two `DATABASE_URL` lines to match `POSTGRES_PORT`).
 
 ## Where things are
 
