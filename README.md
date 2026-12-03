@@ -34,7 +34,9 @@ npm run dev
 `npm run dev` starts PostgreSQL first (it runs `npm run db:up` for you, which needs Docker
 running), then the API and the web app.
 
-Then open http://localhost:5175.
+It then opens http://localhost:5175 in your browser, once the API answers. If the API has
+not answered after ten seconds, the page opens anyway. To start without opening a browser:
+`BROWSER=none npm run dev`.
 
 If the API still finds no database when it starts, it prints one line saying so and stops,
 instead of a stack trace: run `npm run db:up` and restart `npm run dev`.
@@ -49,7 +51,7 @@ terminal, `npm run stop` does both.
 |---|---|
 | `npm run db:up` | Start PostgreSQL in Docker and wait until it is ready |
 | `npm run db:down` | Stop PostgreSQL (your data is kept) |
-| `npm run dev` | Start PostgreSQL if it is not running, then the API and the web app; both reload when you save a file |
+| `npm run dev` | Start PostgreSQL if it is not running, then the API and the web app, and open the app in your browser; both reload when you save a file |
 | `npm run dev:stop` | Stop the API and the web app from any terminal. PostgreSQL keeps running. Only stops servers running from this folder (macOS and Linux) |
 | `npm run stop` | Stop everything from any terminal: the API, the web app and PostgreSQL (your data is kept) |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
