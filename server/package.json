@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "list-users": "tsx src/cli/list-users.ts",
     "delete-user-email": "tsx src/cli/delete-user-email.ts",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -27,6 +27,7 @@
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
