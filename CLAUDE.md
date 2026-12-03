@@ -16,6 +16,9 @@ task did not ask for.
   with react-webapp-plus (5173, 3000, 5432). Do not move them back to the defaults. The
   session cookie is named `basic_sid` for the same reason: cookies ignore the port.
 - One `.env` at the root configures both sides. `.env.example` documents every variable.
+- `client/vite.config.ts` reads that `.env` itself, for the ports only. Do not switch it to
+  Vite's `loadEnv`: that copies `NODE_ENV=development` from the file into `vite build`, which
+  then ships React's development build (about 500 kB instead of under 300 kB).
 
 ## Commands
 
