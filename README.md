@@ -39,7 +39,9 @@ not answered after ten seconds, the page opens anyway. To start without opening 
 `BROWSER=none npm run dev`.
 
 If the API still finds no database when it starts, it prints one line saying so and stops,
-instead of a stack trace: run `npm run db:up` and restart `npm run dev`.
+instead of a stack trace: run `npm run db:up` and restart `npm run dev`. It does the same
+when a PostgreSQL answers but refuses the login, which usually means another project's
+database has taken port 5433. `npm test` makes the same two checks before it runs anything.
 
 To stop: Ctrl-C in the terminal running `npm run dev` stops the API and the web app but
 leaves PostgreSQL running; `npm run db:down` stops that. Or, from any
