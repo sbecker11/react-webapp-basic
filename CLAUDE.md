@@ -28,6 +28,7 @@ Run from the repository root.
 | `npm run dev` | Start API (port 3002) and web app (port 5175) with reload |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
+| `npm run health-check` | Say which back-end services are up (API server, database), and how to start the rest. Exit code 1 if any is down |
 | `npm test` | Server tests (need PostgreSQL running), then client tests, each followed by a coverage report |
 | `npm run typecheck` | Type-check both packages |
 | `npm run build` | Production build of both packages |
@@ -75,6 +76,8 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
   (`client/src/status/ServiceStatusContext.tsx`). A new back-end service gets a probe in
   `createHealthCheck` (`server/src/server.ts`), a name in `SERVICE_NAMES`
   (`client/src/api/health.ts`) and its wording in `components/ServiceStatusNotice.tsx`.
+  `npm run health-check` (`server/src/cli/health-check.ts`) needs the same probe, plus a name
+  and a start hint.
 - **Dialogs** are built on `components/Modal.tsx`, which handles focus, Tab and Escape.
 - **Client validation mirrors the server** (`client/src/lib/validation.ts` and
   `server/src/http/validation.ts`). Change both together; the server is the authority.

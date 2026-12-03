@@ -43,6 +43,7 @@ Then open http://localhost:5175.
 | `npm run dev` | Start the API and the web app; both reload when you save a file |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
+| `npm run health-check` | Say whether the API server and the database are up, and how to start whichever is not. Exits with 1 if either is down |
 | `npm test` | Run all tests (needs `db:up` first), each half followed by a coverage table. Browsable pages go to `server/coverage/` and `client/coverage/` |
 | `npm run typecheck` | Check types in both halves |
 | `npm run build` | Production build of both halves |
