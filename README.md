@@ -1,0 +1,116 @@
+# react-webapp-basic
+
+A small full-stack web app to copy from: React + TypeScript (Vite), Express, PostgreSQL in
+Docker, with tests on both sides.
+
+**Pages:** home, register, log in, profile.
+**Profile:** change your name, email and password. Changing the email or password asks for
+your current password and signs out your other devices. Save changes stays disabled until
+something differs from what is saved.
+**Dark theme only.** There is no light theme and no theme setting.
+**Log out** asks for confirmation, then returns to the home page.
+
+This is the simple version. Its bigger sibling,
+[react-webapp-plus](https://github.com/sbecker11/react-webapp-plus), adds Sign in with
+Google, password reset by email, a second language, and a run-everything-in-Docker setup.
+
+## Run it
+
+Needs Node 22.12+ and Docker. With nvm, `nvm use` picks the version from `.nvmrc`.
+
+First time only:
+
+```bash
+cp .env.example .env
+npm install
+```
+
+Every time:
+
+```bash
+npm run db:up
+npm run dev
+```
+
+Then open http://localhost:5173.
+
+## The seven commands
+
+| Command | What it does |
+|---|---|
+| `npm run db:up` | Start PostgreSQL in Docker and wait until it is ready |
+| `npm run db:down` | Stop PostgreSQL (your data is kept) |
+| `npm run dev` | Start the API and the web app; both reload when you save a file |
+| `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
+| `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
+| `npm test` | Run all tests (needs `db:up` first) |
+| `npm run typecheck` | Check types in both halves |
+| `npm run build` | Production build of both halves |
+
+## How it fits together
+
+```
+browser ──> Vite dev server :5173 ──/api──> Express :3000 ──> PostgreSQL :5433
+```
+
+The browser only talks to port 5173. Vite forwards anything under `/api` to Express, so
+there is no CORS setup and the login cookie just works. The API creates its database tables
+by itself when it starts.
+
+PostgreSQL is on port 5433 rather than the usual 5432 so it can run next to another
+PostgreSQL, such as the one in react-webapp-plus.
+
+## Where things are
+
+```
+client/src
+  pages/        one file per page
+  components/   Layout, FormField, Alert, ConfirmDialog
+  auth/         AuthContext (who is signed in), ProtectedRoute
+  api/          fetch wrapper and typed API calls
+  lib/          form validation, error-code-to-message table
+  styles/       tokens.css (colours, spacing; dark only), global.css
+server/src
+  http/         routes, input validation, session cookie
+  services/     auth.ts — all account rules
+  repos/        SQL, one file per table
+  security/     password hashing, token generation
+server/migrations/   SQL files that create the tables, applied in name order
+docker-compose.yml   PostgreSQL
+.env                 settings for both halves (copied from .env.example)
+```
+
+A request travels `http/` → `services/` → `repos/` → PostgreSQL. To add a feature, follow
+one existing request, such as `PATCH /api/me`, through those three folders and copy its shape.
+
+## API
+
+All bodies are JSON. Errors are `{ "error": { "code": "...", "fields"?: { ... } } }`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/register` | Create account, start session |
+| POST | `/api/auth/login` | Start session |
+| POST | `/api/auth/logout` | End session |
+| GET | `/api/me` | Current user |
+| PATCH | `/api/me` | Change the name; with `currentPassword`, also the email and password |
+| GET | `/api/health` | Liveness |
+
+## Design decisions
+
+- **Sessions are random tokens in an httpOnly cookie**, stored hashed in PostgreSQL, rather
+  than JWTs. Logging out deletes the session, so it stops working at once.
+- **Changing the email or password needs the current password**, not just a session, and
+  signs out every other device. A session left open on a shared computer cannot take the
+  account over.
+- **Requests are same-origin** through Vite's proxy. `sameSite=lax` on the cookie is the CSRF
+  defence.
+- **The server returns error codes; the client owns the wording**, in
+  `client/src/lib/messages.ts`.
+- **Dependencies are passed in.** `createApp` and `createAuthService` take the database pool
+  and config as arguments, so tests run the real code against a real test database.
+- **Migrations are plain SQL files** run by a small runner, tracked in `schema_migrations`.
+
+## Not included
+
+See "Known gaps" at the end of `CLAUDE.md`.

@@ -1,0 +1,33 @@
+name: react-webapp-basic
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: basic
+    ports:
+      # 5433 on your machine, so it does not clash with another PostgreSQL on the usual 5432.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    configs:
+      # Runs once, on first start with an empty volume.
+      - source: create-test-db
+        target: /docker-entrypoint-initdb.d/01-create-test-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d basic"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+# Inline, so nothing is bind-mounted from the host and Docker file sharing is not needed.
+configs:
+  create-test-db:
+    content: |
+      -- Separate database for the server's tests, so tests never touch dev data.
+      CREATE DATABASE basic_test;
+
+volumes:
+  db-data:

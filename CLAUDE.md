@@ -1,0 +1,108 @@
+# CLAUDE.md — react-webapp-basic
+
+Instructions for any AI agent working in this repository. Read this before changing code.
+
+## What this is
+
+A deliberately small full-stack web app: register, log in, profile. It is a simple example
+to copy from and build on. Keep it simple: do not add options, settings or abstractions the
+task did not ask for.
+
+- `client/` — React 19 + TypeScript, built with Vite.
+- `server/` — Express 5 + TypeScript. JSON API under `/api`.
+- PostgreSQL 16 runs from `docker-compose.yml`, on host port 5433.
+- One `.env` at the root configures both sides. `.env.example` documents every variable.
+
+## Commands
+
+Run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `npm run db:up` | Start PostgreSQL, wait until healthy |
+| `npm run db:down` | Stop PostgreSQL (data is kept) |
+| `npm run dev` | Start API (port 3000) and web app (port 5173) with reload |
+| `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
+| `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
+| `npm test` | Server tests (need PostgreSQL running), then client tests |
+| `npm run typecheck` | Type-check both packages |
+| `npm run build` | Production build of both packages |
+
+A change is not done until `npm run typecheck` and `npm test` both pass.
+
+## How to work here
+
+1. **Spec first.** For any new feature, write a short spec (behaviour, acceptance criteria,
+   what is out of scope) and get it agreed before writing code.
+2. **Test with the change.** Each acceptance criterion becomes a test, added in the same
+   change as the code.
+3. **Never weaken a test to make it pass.** Fix the code, or stop and explain why the test is
+   wrong. Do not delete, skip or loosen assertions without saying so.
+4. **Keep diffs small and in scope.** Do not refactor, rename or reformat things the task did
+   not ask for.
+5. **No new dependency without a reason** stated in the change description.
+
+## Architecture rules
+
+Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` → PostgreSQL.
+
+- **Routes** parse input with a zod schema (`http/validation.ts`) and shape the response. No
+  business rules, no SQL.
+- **Services** hold every business rule. They receive the pool and config as arguments; they
+  never read `process.env`.
+- **Repos** are the only place SQL lives. Always use `$1` parameters, never string-built SQL.
+- **`server.ts`** is the only file that reads the environment and wires real dependencies.
+  `app.ts` builds the app from whatever it is given, which is how tests build it too.
+
+## Conventions
+
+- **The server sends error codes, not messages.** Errors are
+  `{ "error": { "code": "snake_case_code", "fields"?: {...} } }`, thrown as `AppError`. For a
+  new code, add its wording to `client/src/lib/messages.ts`.
+- **CSS uses the tokens** in `client/src/styles/tokens.css` (`var(--color-…)`,
+  `var(--space-…)`). No raw colours or pixel spacing in `global.css`. The app is dark only,
+  on purpose: do not add a light theme or a theme setting unless asked.
+- **Writes that must succeed or fail together** go in `withTransaction` (`server/src/db.ts`).
+  Saving the profile is the example: the update and the sign-out of other devices.
+- **Migrations are append-only.** Never edit a file in `server/migrations/` that has been
+  applied; add `V002__what_it_does.sql`. The API applies pending migrations when it starts.
+- **Client validation mirrors the server** (`client/src/lib/validation.ts` and
+  `server/src/http/validation.ts`). Change both together; the server is the authority.
+
+## Security invariants — do not regress
+
+1. Passwords are stored only as scrypt hashes (`security/passwords.ts`).
+2. Session tokens are stored only as SHA-256 hashes; the raw value exists only in the cookie.
+3. The session cookie is `httpOnly`, `sameSite=lax`, and `secure` in production.
+4. Login gives one error for unknown email and wrong password.
+5. The `User` object sent to the client never contains `password_hash`.
+6. Never log passwords, tokens, or request bodies from `/api/auth` or `PATCH /api/me`.
+7. Changing the email or password needs the current password, saves nothing if it is wrong,
+   and signs out every other session. A session alone must never be enough.
+
+Items 1, 2, 4, 5 and 7 each have a test in `server/test/auth.test.ts`, which also checks the
+cookie is `httpOnly`. If you change one deliberately, change its test in the same commit and
+say why.
+
+## Testing
+
+- **Server:** Vitest + supertest against a real PostgreSQL database (`basic_test`). Nothing is
+  faked — see `server/test/helpers.ts`. Tests empty the tables before each case.
+- **Client:** Vitest + React Testing Library in jsdom. `src/test/helpers.tsx` mounts the whole
+  app at a URL with a scripted `fetch`. Query by role and label, as a user would.
+
+## Known gaps (not bugs — decide before building on them)
+
+- No password reset, and neither sign-up nor an email change verifies the address. A typo in
+  a new email is only recoverable while the user still knows the password.
+- `list-users` prints ids and emails to the terminal, and `delete-user-email` deletes without
+  asking. Both act on the database named in `.env`: fine locally, think before pointing them
+  at real data.
+- English only; text is written directly in the pages.
+- Dark theme only; there is no light theme and no theme setting.
+- Rate limiting is in-memory, so it is per process.
+- Migrations run when the API starts, which suits one server process, not several.
+- No production serving of the client build, no CI pipeline, no deployment config.
+
+The fuller sibling project, react-webapp-plus, has password reset by email, Sign in with
+Google, two languages, and Docker images. Look there before designing any of those.

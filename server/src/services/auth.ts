@@ -1,0 +1,114 @@
+import type pg from 'pg';
+import type { Config } from '../config.js';
+import { isUniqueViolation, withTransaction } from '../db.js';
+import { AppError } from '../errors.js';
+import * as sessions from '../repos/sessions.js';
+import * as users from '../repos/users.js';
+import { toUser, type User } from '../repos/users.js';
+import { hashPassword, verifyPassword } from '../security/passwords.js';
+import { hashToken, newToken } from '../security/tokens.js';
+
+export interface Session {
+  /** Raw token for the cookie. Only its hash is stored. */
+  token: string;
+  expiresAt: Date;
+}
+
+export interface AuthDeps {
+  pool: pg.Pool;
+  config: Pick<Config, 'sessionTtlDays'>;
+}
+
+export type AuthService = ReturnType<typeof createAuthService>;
+
+/** All account rules live here. Routes only parse input and shape responses. */
+export function createAuthService({ pool, config }: AuthDeps) {
+  async function startSession(userId: string): Promise<Session> {
+    const token = newToken();
+    const expiresAt = new Date(Date.now() + config.sessionTtlDays * 24 * 60 * 60 * 1000);
+    await sessions.insertSession(pool, userId, hashToken(token), expiresAt);
+    return { token, expiresAt };
+  }
+
+  return {
+    async register(input: {
+      email: string;
+      password: string;
+      displayName: string;
+    }): Promise<{ user: User; session: Session }> {
+      const passwordHash = await hashPassword(input.password);
+      let row;
+      try {
+        row = await users.insertUser(pool, {
+          email: input.email,
+          passwordHash,
+          displayName: input.displayName,
+        });
+      } catch (error) {
+        // Let the database decide uniqueness: a check-then-insert would race.
+        if (isUniqueViolation(error)) throw new AppError(409, 'email_taken');
+        throw error;
+      }
+      return { user: toUser(row), session: await startSession(row.id) };
+    },
+
+    async login(input: { email: string; password: string }): Promise<{ user: User; session: Session }> {
+      const row = await users.findUserByEmail(pool, input.email);
+      // One error for "no such user" and "wrong password", so the response does not
+      // reveal which emails are registered.
+      const ok = row ? await verifyPassword(input.password, row.password_hash) : false;
+      if (!row || !ok) throw new AppError(401, 'invalid_credentials');
+      return { user: toUser(row), session: await startSession(row.id) };
+    },
+
+    async logout(token: string): Promise<void> {
+      await sessions.deleteSessionByHash(pool, hashToken(token));
+    },
+
+    async userForSession(token: string): Promise<User | null> {
+      const row = await sessions.findUserBySessionHash(pool, hashToken(token));
+      return row ? toUser(row) : null;
+    },
+
+    /**
+     * Saves the name, and the email and password when given. Changing either of those
+     * needs the current password and signs out every other device.
+     * `sessionToken` is the session making the request: it is the one that stays signed in.
+     */
+    async updateProfile(
+      userId: string,
+      changes: { displayName: string; email?: string; newPassword?: string; currentPassword?: string },
+      sessionToken: string,
+    ): Promise<User> {
+      const changesSignIn = changes.email !== undefined || changes.newPassword !== undefined;
+      let passwordHash: string | null = null;
+      if (changesSignIn) {
+        // A session alone is not enough here: a borrowed or stolen session must not be
+        // able to take the account over by changing its email or password.
+        const row = await users.findUserById(pool, userId);
+        const ok = row ? await verifyPassword(changes.currentPassword ?? '', row.password_hash) : false;
+        if (!ok) throw new AppError(403, 'wrong_current_password');
+        if (changes.newPassword !== undefined) passwordHash = await hashPassword(changes.newPassword);
+      }
+
+      try {
+        // One transaction: if the email turns out to be taken, nothing at all is saved.
+        const row = await withTransaction(pool, async (tx) => {
+          const updated = await users.updateProfile(tx, userId, {
+            displayName: changes.displayName,
+            email: changes.email ?? null,
+            passwordHash,
+          });
+          if (changesSignIn) {
+            await sessions.deleteOtherSessionsForUser(tx, userId, hashToken(sessionToken));
+          }
+          return updated;
+        });
+        return toUser(row);
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new AppError(409, 'email_taken');
+        throw error;
+      }
+    },
+  };
+}
