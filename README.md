@@ -34,13 +34,18 @@ npm run dev
 
 Then open http://localhost:5175.
 
-## The seven commands
+To stop: Ctrl-C in the terminal running `npm run dev`, then `npm run db:down`. Or, from any
+terminal, `npm run stop` does both.
+
+## The commands
 
 | Command | What it does |
 |---|---|
 | `npm run db:up` | Start PostgreSQL in Docker and wait until it is ready |
 | `npm run db:down` | Stop PostgreSQL (your data is kept) |
 | `npm run dev` | Start the API and the web app; both reload when you save a file |
+| `npm run dev:stop` | Stop the API and the web app from any terminal. PostgreSQL keeps running. Only stops servers running from this folder (macOS and Linux) |
+| `npm run stop` | Stop everything from any terminal: the API, the web app and PostgreSQL (your data is kept) |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
 | `npm run health-check` | Say whether the API server and the database are up, and how to start whichever is not. Exits with 1 if either is down |

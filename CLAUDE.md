@@ -26,6 +26,8 @@ Run from the repository root.
 | `npm run db:up` | Start PostgreSQL, wait until healthy |
 | `npm run db:down` | Stop PostgreSQL (data is kept) |
 | `npm run dev` | Start API (port 3002) and web app (port 5175) with reload |
+| `npm run dev:stop` | Stop the API and web app that `npm run dev` started, from any terminal. PostgreSQL keeps running |
+| `npm run stop` | Stop everything from any terminal: the dev servers and PostgreSQL. Data is kept |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
 | `npm run health-check` | Say which back-end services are up (API server, database), and how to start the rest. Exit code 1 if any is down |
@@ -122,6 +124,9 @@ say why.
 - English only; text is written directly in the pages.
 - Dark theme only; there is no light theme and no theme setting.
 - The API survives the database going away, but it still will not start without it.
+- `dev:stop` and `stop` find the dev servers with `lsof` and `ps`, so they are macOS and Linux
+  only. `server/src/cli/processTree.ts` decides what gets stopped: only processes running from
+  this folder, and never a shell or the program that launched `npm run dev`. Keep it that way.
 - The page cannot tell a stopped API server from a stopped Vite server or a lost network
   connection: all three show as "API server".
 - Rate limiting is in-memory, so it is per process.
