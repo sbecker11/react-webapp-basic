@@ -4,7 +4,7 @@ import { createPool, describeConnectionFailure } from '../src/db.js';
 
 /** The database the server tests run against. Never the one the app uses. */
 export const TEST_DATABASE_URL =
-  process.env.DATABASE_URL_TEST ?? 'postgres://postgres:postgres@localhost:5433/basic_test';
+  process.env.DATABASE_URL_TEST ?? 'postgres://postgres:postgres@localhost:5433/react_basic_test';
 
 /**
  * What to tell the person when the test database cannot be used, or null when it can:

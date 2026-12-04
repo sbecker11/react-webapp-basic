@@ -154,7 +154,7 @@ say why.
 
 ## Testing
 
-- **Server:** Vitest + supertest against a real PostgreSQL database (`basic_test`). Nothing is
+- **Server:** Vitest + supertest against a real PostgreSQL database (`react_basic_test`). Nothing is
   faked — see `server/test/helpers.ts` — except that `ctx.outage.database = true` makes the
   health check report the database as down. Tests empty the tables before each case.
 - **Client:** Vitest + React Testing Library in jsdom. `src/test/helpers.tsx` mounts the whole

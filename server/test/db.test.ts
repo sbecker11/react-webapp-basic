@@ -60,7 +60,7 @@ describe('telling a stopped database from other failures', () => {
 
 describe('the database address shown in messages', () => {
   it('is the host and port, without the user name or password', () => {
-    expect(databaseAddress('postgres://app:secret@localhost:5433/basic')).toBe('localhost:5433');
+    expect(databaseAddress('postgres://app:secret@localhost:5433/react_basic')).toBe('localhost:5433');
   });
 
   it('falls back to the standard port when none is given', () => {

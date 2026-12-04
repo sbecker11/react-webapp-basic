@@ -301,7 +301,7 @@ to react-webapp-plus:
 | Web app (`npm run dev`) | http://localhost:5175 | http://localhost:4202 | http://localhost:5173 |
 | API (`npm run dev`) | port 3002 | port 3004 | port 3000 |
 | PostgreSQL | port 5433 | port 5434 | port 5432 |
-| Databases | `basic`, `basic_test` | `angular_basic`, `angular_basic_test` | `plus`, `plus_test` |
+| Databases | `react_basic`, `react_basic_test` | `angular_basic`, `angular_basic_test` | `plus`, `plus_test` |
 | Docker containers | `react-webapp-basic-db-1` | `angular-webapp-basic-db-1` | `react-webapp-plus-db-1`, `-mail-1`, `-api-1`, `-web-1` |
 | Mail catcher | none | none | ports 1025 and 8025 |
 | Everything-in-Docker app | none | none | http://localhost:8080 |
