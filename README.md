@@ -3,6 +3,114 @@
 A small full-stack web app to copy from: React + TypeScript (Vite), Express, PostgreSQL in
 Docker, with tests on both sides.
 
+## Architecture at a glance
+
+Two diagrams to find your way around the code. Each box is a file or a folder; a solid arrow
+points from the code that calls to the code it calls, and a dotted arrow says what it means.
+
+### Client
+
+```mermaid
+flowchart TD
+  main["main.tsx<br/>BrowserRouter<br/>ServiceStatusProvider<br/>AuthProvider"]
+  routes["App.tsx<br/>the route table"]
+  layout["components/Layout.tsx<br/>header, nav, Log out dialog"]
+  pages["pages/<br/>HomePage · RegisterPage<br/>LoginPage · NotFoundPage<br/>behind auth/ProtectedRoute:<br/>ProfilePage<br/>ChangePasswordPage"]
+  components["components/<br/>FormField · Alert<br/>PasswordDialog<br/>ConfirmDialog<br/>ServiceStatusNotice<br/>Modal, under every dialog"]
+  lib["lib/<br/>validation.ts<br/>the field rules<br/>messages.ts<br/>error code to wording"]
+
+  subgraph state["State · React context, read with hooks"]
+    passwordChange["auth/PasswordChange.tsx<br/>asks and sends<br/>a password change"]
+    authContext["auth/AuthContext.tsx<br/>who is signed in"]
+    statusContext["status/<br/>ServiceStatusContext.tsx<br/>which services are down"]
+  end
+
+  subgraph apiLayer["api/"]
+    authApi["auth.ts<br/>typed calls"]
+    client["client.ts<br/>fetch wrapper, ApiError"]
+    healthApi["health.ts<br/>GET /api/health"]
+  end
+
+  proxy["Vite dev server<br/>port 5175, forwards /api"]
+  express["Express API<br/>port 3002"]
+
+  main --> routes --> layout --> pages
+  pages --> components & lib & state
+  passwordChange --> authContext --> statusContext
+  authContext --> authApi --> client
+  statusContext --> healthApi
+  client -. "reports server trouble" .-> statusContext
+  client & healthApi --> proxy --> express
+```
+
+Folders: [pages](client/src/pages) · [components](client/src/components) ·
+[auth](client/src/auth) · [status](client/src/status) · [api](client/src/api) ·
+[lib](client/src/lib). The full list is under [Where things are](#where-things-are).
+
+### Server
+
+```mermaid
+flowchart TD
+  web["Web app in the browser<br/>/api requests carry<br/>the session cookie"]
+
+  subgraph api["Express API · server/src · port 3002"]
+    entry["server.ts<br/>reads .env, builds the pool,<br/>wires and starts it all"]
+
+    subgraph appbox["app.ts · createApp"]
+      mw["helmet, JSON body, cookies<br/>rate limit, error handler"]
+      healthRoute["GET /api/health"]
+    end
+
+    subgraph http["http/ · parse the input, shape the answer"]
+      authRoutes["authRoutes.ts<br/>register · login<br/>password-hint · logout"]
+      meRoutes["meRoutes.ts<br/>GET and PATCH /api/me"]
+      session["session.ts<br/>session cookie, requireUser"]
+      validation["validation.ts<br/>zod schemas"]
+    end
+
+    subgraph services["services/ · every account rule"]
+      auth["auth.ts"]
+    end
+
+    subgraph security["security/"]
+      passwords["passwords.ts<br/>scrypt password hashes"]
+      tokens["tokens.ts<br/>random tokens, SHA-256"]
+    end
+
+    subgraph repos["repos/ · the only SQL"]
+      users["users.ts"]
+      sessions["sessions.ts"]
+    end
+
+    health["health.ts"]
+    db["db.ts<br/>connection pool, withTransaction"]
+    migrate["migrate.ts"]
+  end
+
+  cli["cli/ · terminal commands<br/>list-users<br/>delete-user-email<br/>force-password<br/>health-check"]
+  sql["migrations/*.sql"]
+  pg[("PostgreSQL · port 5433<br/>users · sessions<br/>schema_migrations")]
+
+  web --> mw
+  mw --> healthRoute & authRoutes & meRoutes
+  authRoutes & meRoutes --> validation & session
+  authRoutes & meRoutes & session --> auth
+  auth --> passwords & tokens & users & sessions
+  healthRoute --> health
+  users & sessions & health & migrate --> db
+  db --> pg
+  migrate --> sql
+  entry -. "at start" .-> migrate
+  entry -. "builds" .-> mw
+  cli --> auth & users & health
+```
+
+Folders: [http](server/src/http) · [services](server/src/services) ·
+[repos](server/src/repos) · [security](server/src/security) · [cli](server/src/cli) ·
+[migrations](server/migrations). The rules each layer keeps are in `CLAUDE.md`.
+
+## What the app does
+
 **Pages:** home, register, log in, profile, change password.
 **Log in, Profile and Change password check their fields as you type.** Each field that is
 empty or wrong says so underneath, from the moment the page opens, and the page's button stays
