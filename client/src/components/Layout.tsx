@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { PasswordChangeProvider } from '../auth/PasswordChange';
 import { useServiceDown } from '../status/ServiceStatusContext';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ServiceStatusNotice } from './ServiceStatusNotice';
@@ -70,7 +71,10 @@ export function Layout() {
       </header>
       <ServiceStatusNotice />
       <main id="main" className="container">
-        <Outlet />
+        {/* Above the pages, because it asks its question after the form's page is left. */}
+        <PasswordChangeProvider>
+          <Outlet />
+        </PasswordChangeProvider>
       </main>
       {/* An outage that starts while the question is open withdraws it: logging out cannot work. */}
       {confirmingLogout && !servicesDown && (

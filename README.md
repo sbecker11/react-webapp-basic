@@ -10,9 +10,15 @@ another try. A new email also signs out your other devices. Save changes stays d
 grey, until something differs from what is saved.
 **Change password** has its own page, linked from the profile. It has three fields: current
 password, new password, and the new password again; its button stays disabled until something
-is typed in one of them. If the two new passwords do not match nothing is asked or sent. It then asks "Change your password?" before anything is sent, and says so in a second
-dialog once it is done. Your other devices are signed out.
+is typed in one of them. If the two new passwords do not match nothing is asked or sent.
+Pressing the button goes to the home page and asks "Change your password?" there, before
+anything is sent; cancelling leaves you on the home page. Once it is done a second dialog
+says so, and your other devices are signed out. If the change is refused, a wrong current
+password for instance, a dialog on the home page gives the reason; you stay on the home page
+and the form does not keep what you typed.
 **Dark theme only.** There is no light theme and no theme setting.
+**Password fields** have an eye button at their right edge that shows what was typed and
+hides it again. Every password field has one, the dialogs' included.
 **Log out** goes to the home page first, then asks "Log out?" there. Cancelling leaves you
 signed in on the home page.
 
@@ -113,7 +119,8 @@ client/src
   components/   Layout, FormField, Alert, Modal, ConfirmDialog,
                 PasswordDialog (asks for the current password),
                 ServiceStatusNotice (outage dialog)
-  auth/         AuthContext (who is signed in), ProtectedRoute
+  auth/         AuthContext (who is signed in), ProtectedRoute, PasswordChange (asks and
+                sends a password change over the home page)
   status/       ServiceStatusContext (which back-end services are down)
   api/          fetch wrapper and typed API calls
   lib/          form validation, error-code-to-message table

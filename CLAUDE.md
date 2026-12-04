@@ -83,9 +83,17 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
   (`client/src/api/health.ts`) and its wording in `components/ServiceStatusNotice.tsx`.
   `npm run health-check` (`server/src/cli/health-check.ts`) needs the same probe, plus a name
   and a start hint.
+- **Forms** use the `FormField` component so labels, hints and errors stay accessible.
+  It also gives every `type="password"` field its show/hide eye button; do not build a
+  password input without it.
 - **Dialogs** are built on `components/Modal.tsx`, which handles focus, Tab and Escape.
   `ConfirmDialog` asks a yes-or-no question; `PasswordDialog` asks for the current password.
   Mark the element that should take focus with `data-autofocus`.
+- **Log out and Change password ask over the home page.** Both go to `/` first and open their
+  question there. A question that outlives its page cannot be kept in that page's state:
+  Log out keeps it in `Layout`, Change password in `auth/PasswordChange.tsx`, which sends the
+  change and reports the result, done or refused, in a dialog on the home page. Neither ever
+  returns to the page it started from.
 - **Client validation mirrors the server** (`client/src/lib/validation.ts` and
   `server/src/http/validation.ts`). Change both together; the server is the authority.
 
