@@ -110,6 +110,12 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
    The rule lives in `updateProfile` (`services/auth.ts`), not in the page's dialog; sending
    the saved name back unchanged is not a change. A new email or password also signs out every
    other session; a new name does not.
+8. The password hint (`users.password_hint`) is plain text, so `hintFor` (`services/auth.ts`)
+   refuses one that contains its password. It is written only together with a password: at
+   registration, or with a new password, which replaces the old hint or clears it. It is in
+   the `User` object, which only its signed-in owner receives. Never send it to anyone signed
+   out: a hint on the login page would tell a stranger which emails are registered and help
+   them guess. Never log it.
 
 Items 1, 2, 4, 5 and 7 each have a test in `server/test/auth.test.ts`, which also checks the
 cookie is `httpOnly`. If you change one deliberately, change its test in the same commit and
@@ -132,6 +138,9 @@ say why.
 
 ## Known gaps (not bugs — decide before building on them)
 
+- A session can read the account's password hint. Someone holding a borrowed or stolen
+  session still cannot change anything without the password, but the hint may help them
+  guess it. That is the cost of showing the hint to its owner.
 - No password reset, and neither sign-up nor an email change verifies the address. A typo in
   a new email is only recoverable while the user still knows the password.
 - `list-users` prints ids and emails to the terminal, and `delete-user-email` deletes without

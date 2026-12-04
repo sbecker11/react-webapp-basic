@@ -206,38 +206,51 @@ input[aria-invalid='true'] {
   color: var(--color-error);
 }
 
-/* Password field with its show/hide icon button at the right edge (FormField) */
+/* Password field with its buttons at the right edge (FormField): the show/hide eye, and
+   on a current-password field a ? to its left that shows the password hint. */
 
 .password-input {
   position: relative;
 }
 
-/* Room for the button, so a long password does not run under it. */
+/* Room for the buttons, so a long password does not run under them. */
 .password-input input {
   padding-right: var(--space-12);
 }
 
-.password-toggle {
+.password-input.has-reminder input {
+  padding-right: calc(var(--space-12) + var(--space-8));
+}
+
+.password-actions {
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--space-1);
   bottom: 0;
   display: flex;
+}
+
+.password-action {
+  display: flex;
   align-items: center;
-  padding: 0 var(--space-3);
+  justify-content: center;
+  min-width: calc(var(--space-8) + var(--space-1));
+  padding: 0 var(--space-2);
   background: none;
   border: none;
   border-radius: var(--radius);
   color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.password-toggle svg {
+.password-action svg {
   width: calc(var(--space-4) + var(--space-1));
   height: calc(var(--space-4) + var(--space-1));
 }
 
-.password-toggle:hover {
+.password-action:hover {
   color: var(--color-text);
 }
 

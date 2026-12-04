@@ -8,9 +8,9 @@ Docker, with tests on both sides.
 current password; nothing is sent until you give it, and a wrong one keeps the dialog open for
 another try. A new email also signs out your other devices. Save changes stays disabled, and
 grey, until something differs from what is saved.
-**Change password** has its own page, linked from the profile. It has three fields: current
-password, new password, and the new password again; its button stays disabled until something
-is typed in one of them. If the two new passwords do not match nothing is asked or sent.
+**Change password** has its own page, linked from the profile. It has four fields: current
+password, new password, an optional hint for the new password, and the new password again;
+its button stays disabled until something is typed in one of them. If the two new passwords do not match nothing is asked or sent.
 Pressing the button goes to the home page and asks "Change your password?" there, before
 anything is sent; cancelling leaves you on the home page. Once it is done a second dialog
 says so, and your other devices are signed out. If the change is refused, a wrong current
@@ -19,6 +19,11 @@ and the form does not keep what you typed.
 **Dark theme only.** There is no light theme and no theme setting.
 **Password fields** have an eye button at their right edge that shows what was typed and
 hides it again. Every password field has one, the dialogs' included.
+**Password hint (optional).** You can save a reminder for your password when you register,
+and a new one whenever you change the password; a new password with no hint clears the old
+hint. When a hint is saved, a **?** button to the left of the eye on every "Current password"
+field shows it under the field for two seconds; with no hint saved there is no **?** button.
+The hint is stored as written, so one that contains the password is refused. It is shown only to you, signed in: never on the login page.
 **Log out** goes to the home page first, then asks "Log out?" there. Cancelling leaves you
 signed in on the home page.
 
@@ -148,7 +153,7 @@ All bodies are JSON. Errors are `{ "error": { "code": "...", "fields"?: { ... } 
 | POST | `/api/auth/login` | Start session |
 | POST | `/api/auth/logout` | End session |
 | GET | `/api/me` | Current user |
-| PATCH | `/api/me` | Change the name; with `currentPassword`, also the email and password |
+| PATCH | `/api/me` | Change the name; with `currentPassword`, also the email and password (a new password takes an optional `passwordHint`) |
 | GET | `/api/health` | Whether the database is up: `{ status, services: { database } }`; 503 while it is down |
 
 ## Design decisions

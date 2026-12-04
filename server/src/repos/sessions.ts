@@ -20,7 +20,7 @@ export async function findUserBySessionHash(
   tokenHash: string,
 ): Promise<UserRow | null> {
   const { rows } = await q.query<UserRow>(
-    `SELECT u.id, u.email, u.password_hash, u.display_name, u.created_at
+    `SELECT u.id, u.email, u.password_hash, u.password_hint, u.display_name, u.created_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,

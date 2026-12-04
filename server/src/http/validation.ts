@@ -4,10 +4,13 @@ import { AppError } from '../errors.js';
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const displayName = z.string().trim().min(1).max(80);
 const newPassword = z.string().min(8).max(200);
+// Optional everywhere it appears. Left empty it means "no hint", which the service stores as null.
+const passwordHint = z.string().trim().max(100);
 
 export const registerSchema = z.object({
   email,
   password: newPassword,
+  passwordHint: passwordHint.optional(),
   displayName,
 });
 
@@ -22,9 +25,14 @@ export const profileSchema = z
     displayName,
     email: email.optional(),
     newPassword: newPassword.optional(),
+    passwordHint: passwordHint.optional(),
     currentPassword: z.string().min(1).max(200).optional(),
   })
   .superRefine((value, ctx) => {
+    // A hint describes a password, so it is only taken together with a new one.
+    if (value.passwordHint !== undefined && value.newPassword === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['passwordHint'] });
+    }
     // Changing how you sign in takes the current password: it proves who is asking.
     const changesSignIn = value.email !== undefined || value.newPassword !== undefined;
     if (changesSignIn && value.currentPassword === undefined) {

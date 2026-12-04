@@ -20,6 +20,8 @@ const DONE = 'Your password was changed. Other devices were signed out.';
 export interface PasswordDraft {
   currentPassword: string;
   newPassword: string;
+  /** The hint for the new password. Empty means none, and nothing is sent for it. */
+  passwordHint: string;
 }
 
 interface PasswordChangeValue {
@@ -70,6 +72,7 @@ export function PasswordChangeProvider({ children }: { children: ReactNode }) {
       await updateProfile({
         displayName: user.displayName,
         newPassword: pending.newPassword,
+        ...(pending.passwordHint ? { passwordHint: pending.passwordHint } : {}),
         currentPassword: pending.currentPassword,
       });
       setAnnouncing(true);

@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { alice, mockApi, renderApp } from './test/helpers';
+
+afterEach(() => vi.useRealTimers());
 
 describe('routing', () => {
   it('sends a signed-out visitor from the profile to the login page', async () => {
@@ -409,13 +411,18 @@ describe('change password', () => {
     expect(screen.getByRole('link', { name: 'Back to profile' })).toHaveAttribute('href', '/profile');
   });
 
-  it('asks for the current password first, then the new one twice', async () => {
+  it('asks for the current password, the new one with its hint under it, then the new one again', async () => {
     mockApi({ 'GET /api/me': signedIn });
     renderApp('/profile/password');
 
     await screen.findByRole('heading', { name: 'Change password' });
     const labels = Array.from(document.querySelectorAll('form label')).map((label) => label.textContent);
-    expect(labels).toEqual(['Current password', 'New password', 'Confirm new password']);
+    expect(labels).toEqual([
+      'Current password',
+      'New password',
+      'New password hint (optional)',
+      'Confirm new password',
+    ]);
   });
 
   it('refuses a confirmation that does not match, and asks nothing', async () => {
@@ -661,7 +668,9 @@ describe('password fields', () => {
     expect(toggle.querySelector('svg')).not.toBeNull();
     expect(toggle).toHaveTextContent('');
     expect(toggle).toHaveAttribute('aria-controls', password.id);
-    expect(password.nextElementSibling).toBe(toggle);
+    // The buttons sit in a group right after the input; on this page the eye is the only one.
+    expect(password.nextElementSibling).toContainElement(toggle);
+    expect(within(password.parentElement!).getAllByRole('button')).toEqual([toggle]);
   });
 
   it('gives each field on the change-password page its own button', async () => {
@@ -695,5 +704,237 @@ describe('password fields', () => {
     expect(password).toHaveFocus();
     await user.click(within(prompt).getByRole('button', { name: 'Show: Current password' }));
     expect(password).toHaveAttribute('type', 'text');
+  });
+});
+
+describe('password hint', () => {
+  const signedIn = (passwordHint: string | null) => ({
+    status: 200,
+    body: { user: { ...alice, passwordHint } },
+  });
+
+  /** Fills in the register form's required fields. */
+  async function fillInRegistration(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText('Name'), alice.displayName);
+    await user.type(screen.getByLabelText('Email'), alice.email);
+    await user.type(screen.getByLabelText('Password'), 'correct-horse-battery');
+  }
+
+  it('is optional at registration: left empty, none is sent', async () => {
+    let submitted: unknown;
+    mockApi({
+      'POST /api/auth/register': (body) => {
+        submitted = body;
+        return { status: 201, body: { user: alice } };
+      },
+    });
+    renderApp('/register');
+    const user = userEvent.setup();
+    await fillInRegistration(user);
+    expect(screen.getByLabelText('Password hint (optional)')).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(submitted).toEqual({
+      displayName: alice.displayName,
+      email: alice.email,
+      password: 'correct-horse-battery',
+    });
+  });
+
+  it('is sent with a new account when one is typed', async () => {
+    let submitted: unknown;
+    mockApi({
+      'POST /api/auth/register': (body) => {
+        submitted = body;
+        return { status: 201, body: { user: { ...alice, passwordHint: 'the comic about passwords' } } };
+      },
+    });
+    renderApp('/register');
+    const user = userEvent.setup();
+    await fillInRegistration(user);
+
+    await user.type(screen.getByLabelText('Password hint (optional)'), '  the comic about passwords ');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(submitted).toMatchObject({ passwordHint: 'the comic about passwords' });
+  });
+
+  it('is refused before anything is sent when it contains the password', async () => {
+    const fetchMock = mockApi();
+    renderApp('/register');
+    const user = userEvent.setup();
+    await fillInRegistration(user);
+
+    const hint = screen.getByLabelText('Password hint (optional)');
+    await user.type(hint, 'it is Correct-Horse-Battery');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByText('The hint must not contain the password.')).toBeInTheDocument();
+    expect(hint).toBeInvalid();
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/register', expect.anything());
+  });
+
+  it('goes along with a new password, and is left out when the field is empty', async () => {
+    const submitted: unknown[] = [];
+    mockApi({
+      'GET /api/me': signedIn(null),
+      'PATCH /api/me': (body) => {
+        submitted.push(body);
+        return signedIn('what the shop sign said');
+      },
+    });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+
+    async function change(hint: string) {
+      await user.type(await screen.findByLabelText('Current password'), 'correct-horse-battery');
+      await user.type(screen.getByLabelText('New password'), 'a-brand-new-password');
+      await user.type(screen.getByLabelText('Confirm new password'), 'a-brand-new-password');
+      if (hint) await user.type(screen.getByLabelText('New password hint (optional)'), hint);
+      await user.click(screen.getByRole('button', { name: 'Change password' }));
+      const question = await screen.findByRole('dialog', { name: 'Change your password?' });
+      await user.click(within(question).getByRole('button', { name: 'Change password' }));
+      const done = await screen.findByRole('dialog', { name: 'Password changed' });
+      await user.click(within(done).getByRole('button', { name: 'OK' }));
+    }
+
+    await change('what the shop sign said');
+    await user.click(screen.getByRole('link', { name: 'Profile' }));
+    await user.click(await screen.findByRole('link', { name: 'Change password' }));
+    await change('');
+
+    expect(submitted).toEqual([
+      {
+        displayName: alice.displayName,
+        newPassword: 'a-brand-new-password',
+        passwordHint: 'what the shop sign said',
+        currentPassword: 'correct-horse-battery',
+      },
+      {
+        displayName: alice.displayName,
+        newPassword: 'a-brand-new-password',
+        currentPassword: 'correct-horse-battery',
+      },
+    ]);
+  });
+
+  it('refuses a new hint that contains the new password, and asks nothing', async () => {
+    const fetchMock = mockApi({ 'GET /api/me': signedIn(null) });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Current password'), 'correct-horse-battery');
+    await user.type(screen.getByLabelText('New password'), 'a-brand-new-password');
+    await user.type(screen.getByLabelText('Confirm new password'), 'a-brand-new-password');
+    await user.type(screen.getByLabelText('New password hint (optional)'), 'a-brand-new-password');
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+
+    expect(screen.getByText('The hint must not contain the password.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'PATCH' }));
+  });
+
+  it('shows the saved hint for two seconds when the ? on the current password is pressed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockApi({ 'GET /api/me': signedIn('the comic about passwords') });
+    renderApp('/profile/password');
+
+    const current = await screen.findByLabelText('Current password');
+    expect(screen.queryByText('Hint: the comic about passwords')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Password hint: Current password' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Hint: the comic about passwords');
+    // It is a reminder, not something typed for the user.
+    expect(current).toHaveValue('');
+
+    act(() => vi.advanceTimersByTime(1900));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hint: the comic about passwords')).not.toBeInTheDocument();
+  });
+
+  it('starts the two seconds over when the ? is pressed again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockApi({ 'GET /api/me': signedIn('the comic about passwords') });
+    renderApp('/profile/password');
+    await screen.findByLabelText('Current password');
+    const ask = screen.getByRole('button', { name: 'Password hint: Current password' });
+
+    fireEvent.click(ask);
+    act(() => vi.advanceTimersByTime(1500));
+    fireEvent.click(ask);
+    act(() => vi.advanceTimersByTime(1500));
+
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('has no ? when no hint was saved: the eye is the only button', async () => {
+    mockApi({ 'GET /api/me': signedIn(null) });
+    renderApp('/profile/password');
+
+    const current = await screen.findByLabelText('Current password');
+    expect(screen.queryByRole('button', { name: /^Password hint: / })).not.toBeInTheDocument();
+    expect(
+      within(current.parentElement!)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Show: Current password']);
+  });
+
+  it('has no ? in the profile password prompt either when no hint was saved', async () => {
+    mockApi({ 'GET /api/me': signedIn(null) });
+    renderApp('/profile');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const prompt = await screen.findByRole('dialog');
+    expect(within(prompt).getByRole('button', { name: 'Show: Current password' })).toBeInTheDocument();
+    expect(within(prompt).queryByRole('button', { name: /^Password hint: / })).not.toBeInTheDocument();
+  });
+
+  it('puts the ? to the left of the eye, on the current password only', async () => {
+    mockApi({ 'GET /api/me': signedIn('the comic about passwords') });
+    renderApp('/profile/password');
+
+    const current = await screen.findByLabelText('Current password');
+    const buttons = within(current.parentElement!).getAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Password hint: Current password',
+      'Show: Current password',
+    ]);
+    expect(buttons[0]).toHaveTextContent('?');
+    // The new password has no saved hint to show.
+    expect(screen.getAllByRole('button', { name: /^Password hint: / })).toHaveLength(1);
+  });
+
+  it('is in the profile password prompt too', async () => {
+    mockApi({ 'GET /api/me': signedIn('the comic about passwords') });
+    renderApp('/profile');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const prompt = await screen.findByRole('dialog');
+    await user.click(within(prompt).getByRole('button', { name: 'Password hint: Current password' }));
+
+    expect(within(prompt).getByRole('status')).toHaveTextContent('Hint: the comic about passwords');
+  });
+
+  it('is not offered on the login page, where nobody is signed in', async () => {
+    mockApi();
+    renderApp('/login');
+
+    await screen.findByLabelText('Password');
+    expect(screen.queryByRole('button', { name: /^Password hint: / })).not.toBeInTheDocument();
   });
 });

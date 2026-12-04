@@ -4,7 +4,14 @@ import { useAuth } from '../auth/AuthContext';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
 import { errorMessage } from '../lib/messages';
-import { isValid, validateEmail, validateNewPassword, validateRequired } from '../lib/validation';
+import {
+  isValid,
+  MAX_PASSWORD_HINT_LENGTH,
+  validateEmail,
+  validateNewPassword,
+  validatePasswordHint,
+  validateRequired,
+} from '../lib/validation';
 import { useServiceDown } from '../status/ServiceStatusContext';
 
 export function RegisterPage() {
@@ -13,6 +20,7 @@ export function RegisterPage() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordHint, setPasswordHint] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -27,6 +35,7 @@ export function RegisterPage() {
       displayName: validateRequired(displayName),
       email: validateEmail(email),
       password: validateNewPassword(password),
+      passwordHint: validatePasswordHint(passwordHint, password),
     };
     setFieldErrors(errors);
     if (!isValid(errors)) return;
@@ -34,7 +43,13 @@ export function RegisterPage() {
     setFormError(null);
     setSubmitting(true);
     try {
-      await register({ displayName: displayName.trim(), email: email.trim(), password });
+      await register({
+        displayName: displayName.trim(),
+        email: email.trim(),
+        password,
+        // Optional: left empty, nothing is sent and no hint is saved.
+        ...(passwordHint.trim() ? { passwordHint: passwordHint.trim() } : {}),
+      });
     } catch (error) {
       setFormError(errorMessage(error));
       setSubmitting(false);
@@ -72,6 +87,16 @@ export function RegisterPage() {
           onChange={(e) => setPassword(e.target.value)}
           error={fieldErrors.password}
           hint="At least 8 characters."
+        />
+        <FormField
+          label="Password hint (optional)"
+          name="passwordHint"
+          autoComplete="off"
+          maxLength={MAX_PASSWORD_HINT_LENGTH}
+          value={passwordHint}
+          onChange={(e) => setPasswordHint(e.target.value)}
+          error={fieldErrors.passwordHint}
+          hint="A reminder only you will see, when signed in. Do not put the password in it."
         />
         <button type="submit" className="btn btn-primary" disabled={submitting || servicesDown}>
           Create account

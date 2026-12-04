@@ -25,6 +25,22 @@ export function validateCurrentPassword(value: string): string | null {
   return value ? null : REQUIRED;
 }
 
+export const MAX_PASSWORD_HINT_LENGTH = 100;
+
+/**
+ * The hint is optional. It is stored as written and shown back to its owner, so it must not
+ * contain the password it is for.
+ */
+export function validatePasswordHint(hint: string, password: string): string | null {
+  const trimmed = hint.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_PASSWORD_HINT_LENGTH) return `Use at most ${MAX_PASSWORD_HINT_LENGTH} characters.`;
+  if (password && trimmed.toLowerCase().includes(password.toLowerCase())) {
+    return 'The hint must not contain the password.';
+  }
+  return null;
+}
+
 /** True when no field has an error. */
 export function isValid(errors: Record<string, string | null>): boolean {
   return Object.values(errors).every((error) => error === null);

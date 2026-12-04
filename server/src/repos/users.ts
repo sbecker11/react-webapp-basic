@@ -5,15 +5,21 @@ export interface UserRow {
   id: string;
   email: string;
   password_hash: string;
+  /** The user's own reminder for their password, or null. Plain text; never the password. */
+  password_hint: string | null;
   display_name: string;
   created_at: Date;
 }
 
-/** The shape sent to the client. Contains no secrets. */
+/**
+ * The shape sent to the client: only ever to the signed-in user it describes. No password
+ * hash. The password hint is in it because showing it to its owner is what it is for.
+ */
 export interface User {
   id: string;
   email: string;
   displayName: string;
+  passwordHint: string | null;
   createdAt: string;
 }
 
@@ -22,21 +28,22 @@ export function toUser(row: UserRow): User {
     id: row.id,
     email: row.email,
     displayName: row.display_name,
+    passwordHint: row.password_hint,
     createdAt: row.created_at.toISOString(),
   };
 }
 
-const COLUMNS = 'id, email, password_hash, display_name, created_at';
+const COLUMNS = 'id, email, password_hash, password_hint, display_name, created_at';
 
 export async function insertUser(
   q: Queryable,
-  input: { email: string; passwordHash: string; displayName: string },
+  input: { email: string; passwordHash: string; passwordHint: string | null; displayName: string },
 ): Promise<UserRow> {
   const { rows } = await q.query<UserRow>(
-    `INSERT INTO users (email, password_hash, display_name)
-     VALUES ($1, $2, $3)
+    `INSERT INTO users (email, password_hash, password_hint, display_name)
+     VALUES ($1, $2, $3, $4)
      RETURNING ${COLUMNS}`,
-    [input.email, input.passwordHash, input.displayName],
+    [input.email, input.passwordHash, input.passwordHint, input.displayName],
   );
   return rows[0]!;
 }
@@ -51,21 +58,31 @@ export async function findUserById(q: Queryable, userId: string): Promise<UserRo
   return rows[0] ?? null;
 }
 
-/** Saves the name, and the email and password hash when given. null keeps the stored value. */
+/**
+ * Saves the name, and the email and password hash when given. null keeps the stored value.
+ * The hint belongs to the password: it is written only together with a new password hash,
+ * and then always, so a null hint clears the one that described the old password.
+ */
 export async function updateProfile(
   q: Queryable,
   userId: string,
-  changes: { displayName: string; email: string | null; passwordHash: string | null },
+  changes: {
+    displayName: string;
+    email: string | null;
+    passwordHash: string | null;
+    passwordHint: string | null;
+  },
 ): Promise<UserRow> {
   const { rows } = await q.query<UserRow>(
     `UPDATE users
      SET display_name  = $2,
          email         = COALESCE($3, email),
          password_hash = COALESCE($4, password_hash),
+         password_hint = CASE WHEN $4::text IS NULL THEN password_hint ELSE $5 END,
          updated_at    = now()
      WHERE id = $1
      RETURNING ${COLUMNS}`,
-    [userId, changes.displayName, changes.email, changes.passwordHash],
+    [userId, changes.displayName, changes.email, changes.passwordHash, changes.passwordHint],
   );
   return rows[0]!;
 }

@@ -12,7 +12,12 @@ interface AuthContextValue {
    * mean "signed out". It is asked again when the services it needs are back.
    */
   sessionKnown: boolean;
-  register(input: { email: string; password: string; displayName: string }): Promise<void>;
+  register(input: {
+    email: string;
+    password: string;
+    passwordHint?: string;
+    displayName: string;
+  }): Promise<void>;
   login(email: string, password: string): Promise<void>;
   logout(): Promise<void>;
   updateProfile(changes: ProfileChanges): Promise<void>;

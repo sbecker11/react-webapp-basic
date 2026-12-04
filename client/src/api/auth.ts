@@ -5,6 +5,8 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
+  /** The user's own reminder for their password, or null when they gave none. */
+  passwordHint: string | null;
   createdAt: string;
 }
 
@@ -25,6 +27,8 @@ export async function fetchCurrentUser(): Promise<User | null> {
 export async function register(input: {
   email: string;
   password: string;
+  /** Leave out for no hint. */
+  passwordHint?: string;
   displayName: string;
 }): Promise<User> {
   return (await api<UserResponse>('/auth/register', { method: 'POST', body: input })).user;
@@ -44,6 +48,8 @@ export interface ProfileChanges {
   email?: string;
   /** Leave out to keep the current password. */
   newPassword?: string;
+  /** Only with newPassword: the hint for it. Left out, the new password has no hint. */
+  passwordHint?: string;
   /** Required by the server whenever email or newPassword is sent. */
   currentPassword?: string;
 }

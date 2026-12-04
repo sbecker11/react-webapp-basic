@@ -21,6 +21,18 @@ export interface AuthDeps {
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
+/**
+ * The hint as stored: null when none was given. A hint is kept in plain text and shown back
+ * to its owner, so one that contains the password would give the password away.
+ */
+function hintFor(password: string, hint: string | undefined): string | null {
+  if (!hint) return null;
+  if (hint.toLowerCase().includes(password.toLowerCase())) {
+    throw new AppError(400, 'hint_reveals_password', { passwordHint: 'invalid' });
+  }
+  return hint;
+}
+
 /** All account rules live here. Routes only parse input and shape responses. */
 export function createAuthService({ pool, config }: AuthDeps) {
   async function startSession(userId: string): Promise<Session> {
@@ -34,14 +46,17 @@ export function createAuthService({ pool, config }: AuthDeps) {
     async register(input: {
       email: string;
       password: string;
+      passwordHint?: string;
       displayName: string;
     }): Promise<{ user: User; session: Session }> {
+      const passwordHint = hintFor(input.password, input.passwordHint);
       const passwordHash = await hashPassword(input.password);
       let row;
       try {
         row = await users.insertUser(pool, {
           email: input.email,
           passwordHash,
+          passwordHint,
           displayName: input.displayName,
         });
       } catch (error) {
@@ -73,11 +88,18 @@ export function createAuthService({ pool, config }: AuthDeps) {
     /**
      * Saves the name, and the email and password when given. Changing any of the three needs
      * the current password; changing the email or password also signs out every other device.
+     * A new password replaces the password hint with the one sent along, or with none.
      * `sessionToken` is the session making the request: it is the one that stays signed in.
      */
     async updateProfile(
       userId: string,
-      changes: { displayName: string; email?: string; newPassword?: string; currentPassword?: string },
+      changes: {
+        displayName: string;
+        email?: string;
+        newPassword?: string;
+        passwordHint?: string;
+        currentPassword?: string;
+      },
       sessionToken: string,
     ): Promise<User> {
       const changesSignIn = changes.email !== undefined || changes.newPassword !== undefined;
@@ -85,12 +107,16 @@ export function createAuthService({ pool, config }: AuthDeps) {
       // The name is always sent, so sending the saved one back is not a change.
       const changesName = changes.displayName !== saved?.display_name;
       let passwordHash: string | null = null;
+      let passwordHint: string | null = null;
       if (changesSignIn || changesName) {
         // A session alone is not enough here: a borrowed or stolen session must not be
         // able to take the account over by changing its email or password, or rename it.
         const ok = saved ? await verifyPassword(changes.currentPassword ?? '', saved.password_hash) : false;
         if (!ok) throw new AppError(403, 'wrong_current_password');
-        if (changes.newPassword !== undefined) passwordHash = await hashPassword(changes.newPassword);
+        if (changes.newPassword !== undefined) {
+          passwordHint = hintFor(changes.newPassword, changes.passwordHint);
+          passwordHash = await hashPassword(changes.newPassword);
+        }
       }
 
       try {
@@ -100,6 +126,7 @@ export function createAuthService({ pool, config }: AuthDeps) {
             displayName: changes.displayName,
             email: changes.email ?? null,
             passwordHash,
+            passwordHint,
           });
           if (changesSignIn) {
             await sessions.deleteOtherSessionsForUser(tx, userId, hashToken(sessionToken));

@@ -311,7 +311,168 @@ describe('profile', () => {
 
     const me = await browser.get('/api/me');
 
-    expect(Object.keys(me.body.user).sort()).toEqual(['createdAt', 'displayName', 'email', 'id']);
+    expect(Object.keys(me.body.user).sort()).toEqual([
+      'createdAt',
+      'displayName',
+      'email',
+      'id',
+      'passwordHint',
+    ]);
+  });
+});
+
+describe('password hint', () => {
+  const hint = 'the comic about passwords';
+
+  it('is optional at registration, and null when none is given', async () => {
+    const browser = ctx.browser();
+    const res = await browser.post('/api/auth/register').send(alice);
+
+    expect(res.status).toBe(201);
+    expect(res.body.user.passwordHint).toBeNull();
+
+    // An empty one is the same as none.
+    const other = await ctx.browser().post('/api/auth/register').send({ ...bob, passwordHint: '   ' });
+    expect(other.status).toBe(201);
+    expect(other.body.user.passwordHint).toBeNull();
+  });
+
+  it('is saved at registration and sent back to its owner, on a page reload too', async () => {
+    const browser = ctx.browser();
+    const res = await browser.post('/api/auth/register').send({ ...alice, passwordHint: `  ${hint}  ` });
+
+    expect(res.status).toBe(201);
+    expect(res.body.user.passwordHint).toBe(hint);
+    expect((await browser.get('/api/me')).body.user.passwordHint).toBe(hint);
+    const again = await ctx.browser().post('/api/auth/login').send(alice);
+    expect(again.body.user.passwordHint).toBe(hint);
+  });
+
+  it('is not given to anyone who is not signed in', async () => {
+    await ctx.browser().post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const wrong = await ctx
+      .browser()
+      .post('/api/auth/login')
+      .send({ email: alice.email, password: 'not-the-password' });
+    expect(wrong.status).toBe(401);
+    expect(JSON.stringify(wrong.body)).not.toContain(hint);
+    const signedOut = await ctx.browser().get('/api/me');
+    expect(signedOut.status).toBe(401);
+    expect(JSON.stringify(signedOut.body)).not.toContain(hint);
+  });
+
+  it('refuses a hint that contains the password, whatever the capitals, and creates nothing', async () => {
+    const res = await ctx
+      .browser()
+      .post('/api/auth/register')
+      .send({ ...alice, passwordHint: `it is ${alice.password.toUpperCase()}!` });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual({ code: 'hint_reveals_password', fields: { passwordHint: 'invalid' } });
+    const { rows } = await ctx.pool.query('SELECT count(*)::int AS n FROM users');
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('refuses a hint longer than 100 characters', async () => {
+    const res = await ctx
+      .browser()
+      .post('/api/auth/register')
+      .send({ ...alice, passwordHint: 'x'.repeat(101) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields).toEqual({ passwordHint: 'invalid' });
+  });
+
+  it('is replaced by the one sent with a new password', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await browser.patch('/api/me').send({
+      displayName: alice.displayName,
+      currentPassword: alice.password,
+      newPassword: 'a-brand-new-password',
+      passwordHint: 'what the shop sign said',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.passwordHint).toBe('what the shop sign said');
+    expect((await browser.get('/api/me')).body.user.passwordHint).toBe('what the shop sign said');
+  });
+
+  it('is cleared by a new password that comes with no hint: the old one described the old password', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await browser.patch('/api/me').send({
+      displayName: alice.displayName,
+      currentPassword: alice.password,
+      newPassword: 'a-brand-new-password',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.passwordHint).toBeNull();
+  });
+
+  it('is kept when the name or the email changes', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await browser.patch('/api/me').send({
+      displayName: 'Alicia',
+      email: 'alicia@example.test',
+      currentPassword: alice.password,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.passwordHint).toBe(hint);
+  });
+
+  it('cannot be changed by itself, with or without the current password', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await browser.patch('/api/me').send({
+      displayName: alice.displayName,
+      currentPassword: alice.password,
+      passwordHint: 'something else',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields).toEqual({ passwordHint: 'invalid' });
+    expect((await browser.get('/api/me')).body.user.passwordHint).toBe(hint);
+  });
+
+  it('refuses a new hint that contains the new password, and then changes nothing', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await browser.patch('/api/me').send({
+      displayName: alice.displayName,
+      currentPassword: alice.password,
+      newPassword: 'a-brand-new-password',
+      passwordHint: 'a-brand-new-password',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('hint_reveals_password');
+    expect((await browser.get('/api/me')).body.user.passwordHint).toBe(hint);
+    expect((await ctx.browser().post('/api/auth/login').send(alice)).status).toBe(200);
+  });
+
+  it('still needs the right current password', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await browser.patch('/api/me').send({
+      displayName: alice.displayName,
+      currentPassword: 'not-the-password',
+      newPassword: 'a-brand-new-password',
+      passwordHint: 'what the shop sign said',
+    });
+
+    expect(res.status).toBe(403);
+    expect((await browser.get('/api/me')).body.user.passwordHint).toBe(hint);
   });
 });
 

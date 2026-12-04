@@ -1,4 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import { passwordHintReminder } from '../lib/messages';
 import { validateCurrentPassword } from '../lib/validation';
 import { FormField } from './FormField';
 import { Modal } from './Modal';
@@ -33,6 +35,8 @@ export function PasswordDialog({
   onCancel,
 }: PasswordDialogProps) {
   const formId = useId();
+  // Asked only of someone signed in, so their own hint is at hand for the ? button.
+  const { user } = useAuth();
   const [password, setPassword] = useState('');
   const [missing, setMissing] = useState<string | null>(null);
 
@@ -69,6 +73,7 @@ export function PasswordDialog({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={missing ?? error}
+          reminder={user ? passwordHintReminder(user) : undefined}
           data-autofocus
         />
       </form>

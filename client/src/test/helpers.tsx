@@ -10,6 +10,7 @@ export const alice: User = {
   id: 'user-1',
   email: 'alice@example.test',
   displayName: 'Alice Example',
+  passwordHint: null,
   createdAt: '2026-01-15T12:00:00.000Z',
 };
 
