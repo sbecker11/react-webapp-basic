@@ -7,6 +7,7 @@ import { passwordHintReminder } from '../lib/messages';
 import {
   isValid,
   MAX_PASSWORD_HINT_LENGTH,
+  validateConfirmation,
   validateCurrentPassword,
   validateNewPassword,
   validatePasswordHint,
@@ -14,9 +15,10 @@ import {
 import { useServiceDown } from '../status/ServiceStatusContext';
 
 /**
- * The form only. Pressing its button checks the fields and hands them to PasswordChange,
- * which goes to the home page, asks there before anything is sent, and reports the result
- * there too. Nothing comes back to this form.
+ * The form only. Its fields are checked as they are typed: each one that is empty or wrong
+ * says so underneath, and the button stays off until none does. Pressing the button hands
+ * the fields to PasswordChange, which goes to the home page, asks there before anything is
+ * sent, and reports the result there too. Nothing comes back to this form.
  * Rendered only inside ProtectedRoute, so a user is always present.
  */
 export function ChangePasswordPage() {
@@ -29,25 +31,23 @@ export function ChangePasswordPage() {
   const [confirmation, setConfirmation] = useState('');
   // Optional. It replaces the saved hint, which described the old password.
   const [passwordHint, setPasswordHint] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
 
   if (!user) return null;
-  // With every field empty there is nothing to change, so the button stays off. One typed
-  // character turns it on, and pressing it then says what is wrong with the other fields.
-  const hasInput =
-    currentPassword !== '' || newPassword !== '' || confirmation !== '' || passwordHint !== '';
+  // Worked out from what is in the fields right now, so the messages follow the typing.
+  // The hint is the one field that may stay empty.
+  const fieldErrors = {
+    currentPassword: validateCurrentPassword(currentPassword),
+    newPassword: validateNewPassword(newPassword),
+    passwordHint: validatePasswordHint(passwordHint, newPassword),
+    confirmation: validateConfirmation(confirmation, newPassword),
+  };
+  const valid = isValid(fieldErrors);
 
-  /** Checks the fields, then leaves for the home page, where the question is asked. */
+  /** Leaves for the home page, where the question is asked. */
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const errors = {
-      currentPassword: validateCurrentPassword(currentPassword),
-      newPassword: validateNewPassword(newPassword),
-      confirmation: confirmation === newPassword ? null : 'The passwords do not match.',
-      passwordHint: validatePasswordHint(passwordHint, newPassword),
-    };
-    setFieldErrors(errors);
-    if (!isValid(errors)) return;
+    // The button is off while a field is wrong; this covers the Enter key.
+    if (!valid) return;
 
     ask({ currentPassword, newPassword, passwordHint: passwordHint.trim() });
   }
@@ -96,7 +96,7 @@ export function ChangePasswordPage() {
           onChange={(event) => setConfirmation(event.target.value)}
           error={fieldErrors.confirmation}
         />
-        <button type="submit" className="btn btn-primary" disabled={!hasInput || servicesDown}>
+        <button type="submit" className="btn btn-primary" disabled={!valid || servicesDown}>
           Change password
         </button>
       </form>

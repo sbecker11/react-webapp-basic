@@ -6,8 +6,8 @@ interface FormFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id
   error?: string | null;
   hint?: string;
   /**
-   * For a current-password field: the line to remind the user with, their saved password
-   * hint. Adds a ? button, left of the eye, that shows the line under the field for two
+   * For a field that takes a password the user already has (a "Current password" field, or
+   * the login page's): the line to remind the user with, their saved password hint. Adds a ? button, left of the eye, that shows the line under the field for two
    * seconds. Leave it undefined when no hint is saved: the field then has no ? button.
    */
   reminder?: string;

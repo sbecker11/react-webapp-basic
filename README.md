@@ -4,13 +4,16 @@ A small full-stack web app to copy from: React + TypeScript (Vite), Express, Pos
 Docker, with tests on both sides.
 
 **Pages:** home, register, log in, profile, change password.
+**Log in, Profile and Change password check their fields as you type.** Each field that is
+empty or wrong says so underneath, from the moment the page opens, and the page's button stays
+disabled, and grey, until every field is right. Optional fields may stay empty.
 **Profile:** change your name and email. Save changes opens a dialog that asks for your
 current password; nothing is sent until you give it, and a wrong one keeps the dialog open for
-another try. A new email also signs out your other devices. Save changes stays disabled, and
-grey, until something differs from what is saved.
+another try. A new email also signs out your other devices. Save changes also stays disabled
+until something differs from what is saved.
 **Change password** has its own page, linked from the profile. It has four fields: current
 password, new password, an optional hint for the new password, and the new password again;
-its button stays disabled until something is typed in one of them. If the two new passwords do not match nothing is asked or sent.
+its button stays disabled until the three passwords are filled in and the two new ones match.
 Pressing the button goes to the home page and asks "Change your password?" there, before
 anything is sent; cancelling leaves you on the home page. Once it is done a second dialog
 says so, and your other devices are signed out. If the change is refused, a wrong current
@@ -23,7 +26,10 @@ hides it again. Every password field has one, the dialogs' included.
 and a new one whenever you change the password; a new password with no hint clears the old
 hint. When a hint is saved, a **?** button to the left of the eye on every "Current password"
 field shows it under the field for two seconds; with no hint saved there is no **?** button.
-The hint is stored as written, so one that contains the password is refused. It is shown only to you, signed in: never on the login page.
+The login page has the same **?** on its Password field: it appears a moment after you finish
+typing an email that has a hint, and goes when the email changes. That means anyone who types
+your email there can read your hint, so write one that helps only you.
+The hint is stored as written, so one that contains the password is refused.
 **Log out** goes to the home page first, then asks "Log out?" there. Cancelling leaves you
 signed in on the home page.
 

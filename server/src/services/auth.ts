@@ -103,6 +103,17 @@ export function createAuthService({ pool, config }: AuthDeps) {
       return { user: toUser(row), session: await startSession(row.id) };
     },
 
+    /**
+     * The password hint saved for this email, for the login page to offer before anyone is
+     * signed in. null both when nobody has the email and when its user saved no hint, so the
+     * answer does not tell those two apart. An email that does have a hint is given away,
+     * with the hint: that is what a hint on the login page costs.
+     */
+    async passwordHintForEmail(email: string): Promise<string | null> {
+      const row = await users.findUserByEmail(pool, email);
+      return row?.password_hint ?? null;
+    },
+
     async logout(token: string): Promise<void> {
       await sessions.deleteSessionByHash(pool, hashToken(token));
     },

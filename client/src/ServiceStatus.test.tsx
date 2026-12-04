@@ -18,12 +18,19 @@ const listedServices = (dialog: HTMLElement) =>
     .getAllByRole('listitem')
     .map((item) => within(item).getByRole('strong').textContent);
 
+/** Fills in the login form correctly, so that only an outage can keep its button off. */
+async function fillInLogin() {
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: alice.email } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct-horse-battery' } });
+}
+
 afterEach(() => vi.useRealTimers());
 
 describe('when every service is up', () => {
   it('shows no dialog and leaves the buttons on', async () => {
     const fetchMock = mockApi();
     renderApp('/login');
+    await fillInLogin();
 
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeEnabled();
     expect(fetchMock).toHaveBeenCalledWith('/api/health', expect.anything());
@@ -96,6 +103,8 @@ describe('the buttons during an outage', () => {
     mockApi({ 'GET /api/health': health('database'), 'GET /api/me': serverError });
     renderApp('/login');
     await dismissDialog();
+    // Filled in correctly, so the outage is the only thing keeping the button off.
+    await fillInLogin();
 
     expect(screen.getByRole('button', { name: 'Log in' })).toBeDisabled();
   });
@@ -118,8 +127,10 @@ describe('the buttons during an outage', () => {
     renderApp('/profile/password');
     await dismissDialog();
 
-    // Something is typed, so the outage is the only thing keeping the button off.
+    // Filled in correctly, so the outage is the only thing keeping the button off.
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'correct-horse-battery' } });
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a-brand-new-password' } });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'a-brand-new-password' } });
     const submit = screen.getByRole('button', { name: 'Change password' });
     expect(submit).toBeDisabled();
 
@@ -258,6 +269,7 @@ describe('a page loaded during an outage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Check again' }));
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    await fillInLogin();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
   });
 });
@@ -274,6 +286,7 @@ describe('checking by itself', () => {
     });
     renderApp('/login');
     const submit = await screen.findByRole('button', { name: 'Log in' });
+    await fillInLogin();
     expect(submit).toBeEnabled();
 
     // The database stops. The next routine check, at most 30 seconds later, finds it.

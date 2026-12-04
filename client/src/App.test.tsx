@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { alice, mockApi, renderApp } from './test/helpers';
@@ -106,6 +106,43 @@ describe('profile', () => {
     await user.type(within(prompt).getByLabelText('Current password'), password);
     await user.click(within(prompt).getByRole('button', { name: 'Save changes' }));
   }
+
+  it('keeps Save changes off, and says why, while the name is empty or the email is wrong', async () => {
+    const fetchMock = mockApi({ 'GET /api/me': { status: 200, body: { user: alice } } });
+    renderApp('/profile');
+    const user = userEvent.setup();
+    const name = await screen.findByLabelText('Name');
+    const email = screen.getByLabelText('Email');
+    const save = screen.getByRole('button', { name: 'Save changes' });
+
+    // As saved, both fields are right and nothing is said.
+    expect(name).toBeValid();
+    expect(email).toBeValid();
+
+    await user.clear(name);
+    expect(name).toBeInvalid();
+    expect(name).toHaveAccessibleDescription('This field is required.');
+    expect(save).toBeDisabled();
+    await user.type(name, 'Alicia');
+    expect(name).toBeValid();
+    expect(save).toBeEnabled();
+
+    await user.clear(email);
+    expect(email).toHaveAccessibleDescription('This field is required.');
+    expect(save).toBeDisabled();
+    await user.type(email, 'alicia@example');
+    expect(email).toHaveAccessibleDescription('Enter a valid email address.');
+    expect(save).toBeDisabled();
+
+    // Enter does not get round the button.
+    await user.type(email, '{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'PATCH' }));
+
+    await user.type(email, '.test');
+    expect(email).toBeValid();
+    expect(save).toBeEnabled();
+  });
 
   it('keeps Save changes off while there is nothing unsaved', async () => {
     mockApi({
@@ -293,6 +330,13 @@ describe('profile', () => {
     expect(await screen.findByText('An account with that email already exists.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(email).toBeInvalid();
+    // That email stays wrong, so it cannot be sent again; a different one can.
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    await user.type(email, 'x');
+    expect(screen.queryByText('An account with that email already exists.')).not.toBeInTheDocument();
+    expect(email).toBeValid();
+    expect(save).toBeEnabled();
   });
 });
 
@@ -319,39 +363,89 @@ describe('change password', () => {
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   });
 
-  it('keeps Change password off while every field is empty', async () => {
-    mockApi({
-      'GET /api/me': signedIn,
-      'PATCH /api/me': { status: 200, body: { user: alice } },
-    });
+  it('keeps Change password off until every field is filled in correctly', async () => {
+    mockApi({ 'GET /api/me': signedIn });
     renderApp('/profile/password');
     const user = userEvent.setup();
 
     const current = await screen.findByLabelText('Current password');
+    const next = screen.getByLabelText('New password');
+    const again = screen.getByLabelText('Confirm new password');
     const submit = screen.getByRole('button', { name: 'Change password' });
     expect(submit).toBeDisabled();
 
-    await user.type(current, 'c');
-    expect(submit).toBeEnabled();
-
-    // Emptied again: nothing to change.
-    await user.type(current, '{Backspace}');
+    // One field at a time: two right ones are not enough.
+    await user.type(current, 'correct-horse-battery');
+    expect(submit).toBeDisabled();
+    await user.type(next, 'a-brand-new-password');
+    expect(submit).toBeDisabled();
+    await user.type(again, 'a-brand-new-passwor');
     expect(submit).toBeDisabled();
 
-    // Any one of the three fields is enough.
-    await user.type(screen.getByLabelText('Confirm new password'), 'x');
+    // All three right. The hint is optional, so it may stay empty.
+    await user.type(again, 'd');
+    expect(screen.getByLabelText('New password hint (optional)')).toHaveValue('');
     expect(submit).toBeEnabled();
-    await user.clear(screen.getByLabelText('Confirm new password'));
+
+    // Any field going wrong or empty again turns it back off.
+    await user.type(next, '!');
+    expect(submit).toBeDisabled();
+    await user.type(next, '{Backspace}');
+    expect(submit).toBeEnabled();
+    await user.clear(current);
     expect(submit).toBeDisabled();
   });
 
-  it('shows what is wrong with the fields and asks nothing', async () => {
+  it('says under each field that is empty or wrong what the matter is, as it is typed', async () => {
+    mockApi({ 'GET /api/me': signedIn });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+    const current = await screen.findByLabelText('Current password');
+    const next = screen.getByLabelText('New password');
+    const hint = screen.getByLabelText('New password hint (optional)');
+    const again = screen.getByLabelText('Confirm new password');
+    const REQUIRED = /This field is required\./;
+
+    // Nothing typed yet: the three required fields say so. The optional hint does not.
+    for (const field of [current, next, again]) {
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(REQUIRED);
+    }
+    expect(hint).toBeValid();
+    expect(hint).not.toHaveAccessibleDescription(REQUIRED);
+
+    await user.type(current, 'correct-horse-battery');
+    expect(current).toBeValid();
+    expect(current).not.toHaveAccessibleDescription(REQUIRED);
+
+    await user.type(next, 'short');
+    expect(next).toHaveAccessibleDescription(/Use at least 8 characters\./);
+    await user.type(next, '-no-longer');
+    expect(next).toBeValid();
+
+    await user.type(again, 'short');
+    expect(again).toHaveAccessibleDescription('The passwords do not match.');
+    await user.type(again, '-no-longer');
+    expect(again).toBeValid();
+
+    await user.type(hint, 'it is short-no-longer');
+    expect(hint).toHaveAccessibleDescription(/The hint must not contain the password\./);
+    await user.clear(hint);
+    expect(hint).toBeValid();
+
+    expect(screen.queryByText('This field is required.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change password' })).toBeEnabled();
+  });
+
+  it('shows what is wrong with the fields and asks nothing, by the button or the Enter key', async () => {
     const fetchMock = mockApi({ 'GET /api/me': signedIn });
     renderApp('/profile/password');
     const user = userEvent.setup();
 
     await user.type(await screen.findByLabelText('New password'), 'short');
+    expect(screen.getByRole('button', { name: 'Change password' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Change password' }));
+    await user.type(screen.getByLabelText('New password'), '{Enter}');
 
     expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument();
     expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription(
@@ -432,6 +526,7 @@ describe('change password', () => {
     const { again, submit } = await fillIn(user);
 
     await user.type(again, '-with-a-slip');
+    expect(submit).toBeDisabled();
     await user.click(submit);
 
     expect(screen.getByText('The passwords do not match.')).toBeInTheDocument();
@@ -830,6 +925,7 @@ describe('password hint', () => {
     await user.type(screen.getByLabelText('New password'), 'a-brand-new-password');
     await user.type(screen.getByLabelText('Confirm new password'), 'a-brand-new-password');
     await user.type(screen.getByLabelText('New password hint (optional)'), 'a-brand-new-password');
+    expect(screen.getByRole('button', { name: 'Change password' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Change password' }));
 
     expect(screen.getByText('The hint must not contain the password.')).toBeInTheDocument();
@@ -930,11 +1026,134 @@ describe('password hint', () => {
     expect(within(prompt).getByRole('status')).toHaveTextContent('Hint: the comic about passwords');
   });
 
-  it('is not offered on the login page, where nobody is signed in', async () => {
-    mockApi();
-    renderApp('/login');
+});
 
-    await screen.findByLabelText('Password');
-    expect(screen.queryByRole('button', { name: /^Password hint: / })).not.toBeInTheDocument();
+describe('password hint on the login page', () => {
+  const HINT = 'the comic about passwords';
+  const ASK = { name: 'Password hint: Password' };
+  // Longer than the pause the page waits after the last keystroke before it asks.
+  const SOON = { timeout: 3000 };
+
+  /** A server where only Alice's email has a hint. */
+  function withHintFor(email: string, extra: Parameters<typeof mockApi>[0] = {}) {
+    return mockApi({
+      'POST /api/auth/password-hint': (body) => ({
+        status: 200,
+        body: { passwordHint: (body as { email: string }).email === email ? HINT : null },
+      }),
+      ...extra,
+    });
+  }
+
+  function lookups(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([url]) => url === '/api/auth/password-hint');
+  }
+
+  it('has no ? before an email is typed, and does not ask about half an email', async () => {
+    const fetchMock = withHintFor(alice.email);
+    renderApp('/login');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Email'), 'alice@exam');
+    await new Promise((resolve) => setTimeout(resolve, 700));
+
+    expect(lookups(fetchMock)).toHaveLength(0);
+    expect(screen.queryByRole('button', ASK)).not.toBeInTheDocument();
+  });
+
+  it('shows the ? once the email typed has a hint, left of the eye, and the hint when pressed', async () => {
+    withHintFor(alice.email);
+    renderApp('/login');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Email'), alice.email);
+    const ask = await screen.findByRole('button', ASK, SOON);
+
+    expect(
+      within(screen.getByLabelText('Password').parentElement!)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Password hint: Password', 'Show: Password']);
+    expect(screen.queryByText(`Hint: ${HINT}`)).not.toBeInTheDocument();
+    await user.click(ask);
+    expect(screen.getByRole('status')).toHaveTextContent(`Hint: ${HINT}`);
+  });
+
+  it('takes the hint away again two seconds after the ? is pressed', async () => {
+    withHintFor(alice.email);
+    renderApp('/login');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Email'), alice.email);
+    const ask = await screen.findByRole('button', ASK, SOON);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(ask);
+    act(() => vi.advanceTimersByTime(1900));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('asks once the typing stops, with the email trimmed and lower-cased, in the body', async () => {
+    const fetchMock = withHintFor(alice.email);
+    renderApp('/login');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Email'), ` ${alice.email.toUpperCase()}`);
+    await screen.findByRole('button', ASK, SOON);
+
+    expect(lookups(fetchMock)).toHaveLength(1);
+    const [url, init] = lookups(fetchMock)[0]!;
+    expect(url).toBe('/api/auth/password-hint');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ email: alice.email });
+  });
+
+  it('has no ? for an email with no hint: the eye is the only button', async () => {
+    const fetchMock = withHintFor('someone-else@example.test');
+    renderApp('/login');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Email'), alice.email);
+    await waitFor(() => expect(lookups(fetchMock)).toHaveLength(1), SOON);
+
+    expect(screen.queryByRole('button', ASK)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show: Password' })).toBeInTheDocument();
+  });
+
+  it('takes the ? away as soon as the email changes, and brings it back for the right one', async () => {
+    withHintFor(alice.email);
+    renderApp('/login');
+    const user = userEvent.setup();
+    const email = await screen.findByLabelText('Email');
+    await user.type(email, alice.email);
+    await user.click(await screen.findByRole('button', ASK, SOON));
+
+    await user.type(email, 'x');
+
+    expect(screen.queryByRole('button', ASK)).not.toBeInTheDocument();
+    expect(screen.queryByText(`Hint: ${HINT}`)).not.toBeInTheDocument();
+
+    await user.type(email, '{Backspace}');
+    expect(await screen.findByRole('button', ASK, SOON)).toBeInTheDocument();
+  });
+
+  it('still logs in when the lookup gets no usable answer', async () => {
+    const fetchMock = mockApi({
+      'POST /api/auth/password-hint': { status: 429, body: { error: { code: 'rate_limited' } } },
+      'POST /api/auth/login': { status: 200, body: { user: alice } },
+    });
+    renderApp('/login');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Email'), alice.email);
+    await waitFor(() => expect(lookups(fetchMock)).toHaveLength(1), SOON);
+    expect(screen.queryByRole('button', ASK)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Password'), 'correct-horse-battery');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
   });
 });

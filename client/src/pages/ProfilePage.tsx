@@ -15,7 +15,8 @@ export function ProfilePage() {
   const servicesDown = useServiceDown();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
+  // An email the server refused as someone else's, so the field can keep saying so.
+  const [refusedEmail, setRefusedEmail] = useState<{ email: string; message: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -28,9 +29,19 @@ export function ProfilePage() {
   // Each value is compared with what is saved, so typing the old one back counts as no change.
   // Either change is confirmed with the current password, which a dialog asks for on save.
   // The password itself is changed on its own page (ChangePasswordPage).
+  const typedEmail = email.trim().toLowerCase();
   const nameChanged = displayName.trim() !== user.displayName;
-  const emailChanged = email.trim().toLowerCase() !== user.email;
+  const emailChanged = typedEmail !== user.email;
   const hasChanges = nameChanged || emailChanged;
+
+  // Worked out from what is in the fields right now, so the messages follow the typing:
+  // each field that is empty or wrong says so underneath, and the button stays off.
+  const fieldErrors = {
+    displayName: validateRequired(displayName),
+    email:
+      validateEmail(email) ?? (refusedEmail?.email === typedEmail ? refusedEmail.message : null),
+  };
+  const valid = isValid(fieldErrors);
 
   /** Wraps a field's setter: any edit means the "saved" message no longer describes the form. */
   function editing(set: (value: string) => void) {
@@ -40,15 +51,11 @@ export function ProfilePage() {
     };
   }
 
-  /** Checks the fields, then asks for the password. Nothing is sent until it is given. */
+  /** Asks for the password. Nothing is sent until it is given. */
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const errors: Record<string, string | null> = {
-      displayName: validateRequired(displayName),
-      email: validateEmail(email),
-    };
-    setFieldErrors(errors);
-    if (!isValid(errors)) return;
+    // The button is off while a field is wrong; this covers the Enter key.
+    if (!valid) return;
 
     setFormError(null);
     setSavedMessage(null);
@@ -79,7 +86,7 @@ export function ProfilePage() {
         return;
       }
       setAskingPassword(false);
-      if (code === 'email_taken') setFieldErrors((errors) => ({ ...errors, email: errorMessage(caught) }));
+      if (code === 'email_taken') setRefusedEmail({ email: typedEmail, message: errorMessage(caught) });
       else setFormError(errorMessage(caught));
     } finally {
       setSubmitting(false);
@@ -119,7 +126,7 @@ export function ProfilePage() {
           error={fieldErrors.email}
         />
 
-        <button type="submit" className="btn btn-primary" disabled={submitting || !hasChanges || servicesDown}>
+        <button type="submit" className="btn btn-primary" disabled={submitting || !hasChanges || !valid || servicesDown}>
           Save changes
         </button>
       </form>

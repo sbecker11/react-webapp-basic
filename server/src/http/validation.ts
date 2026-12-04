@@ -20,6 +20,9 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+/** The login page asking whether the email typed so far has a password hint. */
+export const passwordHintLookupSchema = z.object({ email });
+
 export const profileSchema = z
   .object({
     displayName,

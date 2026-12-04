@@ -38,6 +38,18 @@ export async function login(input: { email: string; password: string }): Promise
   return (await api<UserResponse>('/auth/login', { method: 'POST', body: input })).user;
 }
 
+/**
+ * The password hint saved for this email, or null: nobody has the email, or its user saved
+ * no hint (the server does not say which). For the login page, where nobody is signed in.
+ */
+export async function fetchPasswordHint(email: string): Promise<string | null> {
+  const body = await api<{ passwordHint: string | null }>('/auth/password-hint', {
+    method: 'POST',
+    body: { email },
+  });
+  return body.passwordHint;
+}
+
 export async function logout(): Promise<void> {
   await api<void>('/auth/logout', { method: 'POST' });
 }

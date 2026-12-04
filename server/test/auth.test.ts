@@ -348,7 +348,7 @@ describe('password hint', () => {
     expect(again.body.user.passwordHint).toBe(hint);
   });
 
-  it('is not given to anyone who is not signed in', async () => {
+  it('is not in a failed login or in what a signed-out visitor gets from /api/me', async () => {
     await ctx.browser().post('/api/auth/register').send({ ...alice, passwordHint: hint });
 
     const wrong = await ctx
@@ -360,6 +360,49 @@ describe('password hint', () => {
     const signedOut = await ctx.browser().get('/api/me');
     expect(signedOut.status).toBe(401);
     expect(JSON.stringify(signedOut.body)).not.toContain(hint);
+  });
+
+  it('is given to the login page for its email, before anyone is signed in', async () => {
+    await ctx.browser().post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    const res = await ctx
+      .browser()
+      .post('/api/auth/password-hint')
+      .send({ email: ` ${alice.email.toUpperCase()} ` });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ passwordHint: hint });
+    expect(res.headers['cache-control']).toBe('no-store');
+    // Looking a hint up signs nobody in.
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('answers a lookup the same for an unknown email and for a user with no hint', async () => {
+    await ctx.browser().post('/api/auth/register').send(alice);
+
+    const noHint = await ctx.browser().post('/api/auth/password-hint').send({ email: alice.email });
+    const unknown = await ctx
+      .browser()
+      .post('/api/auth/password-hint')
+      .send({ email: 'nobody@example.test' });
+
+    expect(noHint.status).toBe(200);
+    expect(noHint.body).toEqual({ passwordHint: null });
+    expect(unknown.status).toBe(noHint.status);
+    expect(unknown.body).toEqual(noHint.body);
+  });
+
+  it('refuses a lookup without a valid email, and takes the email only in the body', async () => {
+    await ctx.browser().post('/api/auth/register').send({ ...alice, passwordHint: hint });
+
+    for (const body of [{}, { email: '' }, { email: 'alice' }, { email: 'alice%' }]) {
+      const res = await ctx.browser().post('/api/auth/password-hint').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toEqual({ code: 'validation_error', fields: { email: 'invalid' } });
+    }
+    const viaUrl = await ctx.browser().get(`/api/auth/password-hint?email=${alice.email}`);
+    expect(viaUrl.status).toBe(404);
+    expect(JSON.stringify(viaUrl.body)).not.toContain(hint);
   });
 
   it('refuses a hint that contains the password, whatever the capitals, and creates nothing', async () => {

@@ -85,6 +85,12 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
   `npm run health-check` (`server/src/cli/health-check.ts`) needs the same probe, plus a name
   and a start hint.
 - **Forms** use the `FormField` component so labels, hints and errors stay accessible.
+  The Log in, Profile and Change password forms validate as you type: `fieldErrors` is worked
+  out on every render from the field values (no error state, no "touched" flags), every field
+  that is empty or wrong shows its message from the first render, and the submit button is
+  `disabled` while any message shows. `onSubmit` checks again, for the Enter key. An error
+  that only the server can find (an email already taken) is kept beside the value it was
+  about. Register still validates when its button is pressed.
   It also gives every `type="password"` field its show/hide eye button; do not build a
   password input without it.
 - **Dialogs** are built on `components/Modal.tsx`, which handles focus, Tab and Escape.
@@ -103,7 +109,8 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
 1. Passwords are stored only as scrypt hashes (`security/passwords.ts`).
 2. Session tokens are stored only as SHA-256 hashes; the raw value exists only in the cookie.
 3. The session cookie is `httpOnly`, `sameSite=lax`, and `secure` in production.
-4. Login gives one error for unknown email and wrong password.
+4. Login gives one error for unknown email and wrong password. (The hint lookup in item 8 is
+   a deliberate exception to what this protects: it gives away emails that have a hint.)
 5. The `User` object sent to the client never contains `password_hash`.
 6. Never log passwords, tokens, or request bodies from `/api/auth` or `PATCH /api/me`.
 7. Changing the name or the email (profile page) or the password (change-password page) needs
@@ -117,11 +124,13 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
 8. The password hint (`users.password_hint`) is plain text, so `hintFor` (`services/auth.ts`)
    refuses one that contains its password. It is written only together with a password: at
    registration, or with a new password, which replaces the old hint or clears it. It is in
-   the `User` object, which only its signed-in owner receives. Never send it to anyone signed
-   out: a hint on the login page would tell a stranger which emails are registered and help
-   them guess. Never log it.
+   the `User` object, which only its signed-in owner receives, and it is given to the login
+   page before sign-in by `POST /api/auth/password-hint` (`passwordHintForEmail`), which
+   takes the email in the body, never in the URL, answers `null` alike for an unknown email
+   and for a user with no hint, sets no cookie, and sits behind the `/api/auth` rate limit.
+   Keep all four of those. Never put the hint in a failed login's answer. Never log it.
 
-Items 1, 2, 4, 5 and 7 each have a test in `server/test/auth.test.ts`, which also checks the
+Items 1, 2, 4, 5, 7 and 8 each have a test in `server/test/auth.test.ts`, which also checks the
 cookie is `httpOnly`. If you change one deliberately, change its test in the same commit and
 say why.
 
@@ -142,6 +151,10 @@ say why.
 
 ## Known gaps (not bugs — decide before building on them)
 
+- The login page shows a password hint to anyone who types its email (asked for on purpose).
+  So the lookup tells a stranger that an email is registered, when it has a hint, and gives
+  them the hint to guess from; the rate limit (100 requests per 15 minutes per address, shared
+  with login) only slows that down. Users with no hint are not given away.
 - A session can read the account's password hint. Someone holding a borrowed or stolen
   session still cannot change anything without the password, but the hint may help them
   guess it. That is the cost of showing the hint to its owner.

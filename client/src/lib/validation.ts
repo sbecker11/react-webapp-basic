@@ -25,6 +25,12 @@ export function validateCurrentPassword(value: string): string | null {
   return value ? null : REQUIRED;
 }
 
+/** For the second typing of a new password: it must be there, and the same as the first. */
+export function validateConfirmation(confirmation: string, password: string): string | null {
+  if (!confirmation) return REQUIRED;
+  return confirmation === password ? null : 'The passwords do not match.';
+}
+
 export const MAX_PASSWORD_HINT_LENGTH = 100;
 
 /**

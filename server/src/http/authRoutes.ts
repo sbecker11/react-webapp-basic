@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Config } from '../config.js';
 import type { AuthService } from '../services/auth.js';
 import { clearSessionCookie, readSessionToken, setSessionCookie } from './session.js';
-import { loginSchema, parse, registerSchema } from './validation.js';
+import { loginSchema, parse, passwordHintLookupSchema, registerSchema } from './validation.js';
 
 export function authRoutes(auth: AuthService, config: Pick<Config, 'cookieSecure'>): Router {
   const router = Router();
@@ -18,6 +18,13 @@ export function authRoutes(auth: AuthService, config: Pick<Config, 'cookieSecure
     const { user, session } = await auth.login(parse(loginSchema, req.body));
     setSessionCookie(res, session, secure);
     res.json({ user });
+  });
+
+  // POST, not GET: the email stays out of the URL, and so out of logs and browser history.
+  // Signs nobody in and sets no cookie.
+  router.post('/password-hint', async (req, res) => {
+    const { email } = parse(passwordHintLookupSchema, req.body);
+    res.set('Cache-Control', 'no-store').json({ passwordHint: await auth.passwordHintForEmail(email) });
   });
 
   router.post('/logout', async (req, res) => {
