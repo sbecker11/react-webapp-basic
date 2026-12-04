@@ -3,6 +3,12 @@
 A small full-stack web app to copy from: React + TypeScript (Vite), Express, PostgreSQL in
 Docker, with tests on both sides.
 
+**It is the result of an Angular-to-React migration.** The app was first written with an
+Angular client, [angular-webapp-basic](https://github.com/sbecker11/angular-webapp-basic).
+The server, the pages, the wording, the CSS and the tests were kept; only the client
+framework changed. Put the two side by side to see what each Angular piece became. See
+[Migrated from Angular](#migrated-from-angular).
+
 ## Architecture at a glance
 
 Two diagrams to find your way around the code. Each box is a file or a folder; a solid arrow
@@ -45,7 +51,8 @@ flowchart TD
 
 Folders: [pages](client/src/pages) · [components](client/src/components) ·
 [auth](client/src/auth) · [status](client/src/status) · [api](client/src/api) ·
-[lib](client/src/lib). The full list is under [Where things are](#where-things-are).
+[lib](client/src/lib). The full list is under [Where things are](#where-things-are), and
+the Angular file each of these came from under [Migrated from Angular](#migrated-from-angular).
 
 ### Server
 
@@ -283,26 +290,27 @@ The browser only talks to port 5175. Vite forwards anything under `/api` to Expr
 there is no CORS setup and the login cookie just works. The API creates its database tables
 by itself when it starts.
 
-## Running next to react-webapp-plus
+## Running next to the other apps
 
-The two apps share nothing, so both can run at the same time. This one stays off the usual
-default ports and leaves them to react-webapp-plus:
+This app, the Angular app it was migrated from and react-webapp-plus share nothing, so all
+three can run at the same time. This one stays off the usual default ports and leaves them
+to react-webapp-plus:
 
-| | react-webapp-basic | react-webapp-plus |
-|---|---|---|
-| Web app (`npm run dev`) | http://localhost:5175 | http://localhost:5173 |
-| API (`npm run dev`) | port 3002 | port 3000 |
-| PostgreSQL | port 5433 | port 5432 |
-| Databases | `basic`, `basic_test` | `plus`, `plus_test` |
-| Docker containers | `react-webapp-basic-db-1` | `react-webapp-plus-db-1`, `-mail-1`, `-api-1`, `-web-1` |
-| Mail catcher | none | ports 1025 and 8025 |
-| Everything-in-Docker app | none | http://localhost:8080 |
-| Session cookie | `basic_sid` | `plus_sid` |
+| | react-webapp-basic | angular-webapp-basic | react-webapp-plus |
+|---|---|---|---|
+| Web app (`npm run dev`) | http://localhost:5175 | http://localhost:4202 | http://localhost:5173 |
+| API (`npm run dev`) | port 3002 | port 3004 | port 3000 |
+| PostgreSQL | port 5433 | port 5434 | port 5432 |
+| Databases | `basic`, `basic_test` | `angular_basic`, `angular_basic_test` | `plus`, `plus_test` |
+| Docker containers | `react-webapp-basic-db-1` | `angular-webapp-basic-db-1` | `react-webapp-plus-db-1`, `-mail-1`, `-api-1`, `-web-1` |
+| Mail catcher | none | none | ports 1025 and 8025 |
+| Everything-in-Docker app | none | none | http://localhost:8080 |
+| Session cookie | `basic_sid` | `angular_basic_sid` | `plus_sid` |
 
-You can be signed in to both in the same browser: each app has its own session cookie
-(`basic_sid` here, `plus_sid` there). That matters because browsers share cookies between
-every port on `localhost`. To move this app to other ports, change `WEB_PORT`, `API_PORT` and `POSTGRES_PORT`
-in `.env` (and the two `DATABASE_URL` lines to match `POSTGRES_PORT`).
+You can be signed in to all three in the same browser: each app has its own session cookie.
+That matters because browsers share cookies between every port on `localhost`. To move this
+app to other ports, change `WEB_PORT`, `API_PORT` and `POSTGRES_PORT` in `.env` (and the two
+`DATABASE_URL` lines to match `POSTGRES_PORT`).
 
 ## Where things are
 
@@ -330,6 +338,104 @@ docker-compose.yml   PostgreSQL
 
 A request travels `http/` → `services/` → `repos/` → PostgreSQL. To add a feature, follow
 one existing request, such as `PATCH /api/me`, through those three folders and copy its shape.
+
+## Migrated from Angular
+
+This app began as [angular-webapp-basic](https://github.com/sbecker11/angular-webapp-basic):
+the same app with an Angular client. The migration replaced the client and left the rest
+alone. The server is the same apart from names and ports, and the pages, the wording and the
+CSS did not change.
+
+The folders were kept too, so each React file here has the Angular file it came from to
+compare it with. Paths on the left are under `client/src/app/` in angular-webapp-basic; on
+the right, under `client/src/` here.
+
+| Angular (angular-webapp-basic) | React (this project) | What changed |
+|---|---|---|
+| `main.ts`, `app.module.ts`, `app.component.ts` | `main.tsx`, `App.tsx` | The module's declarations and providers went away: components are imported where they are used, providers became components wrapped around the routes |
+| `app-routing.module.ts` | the `<Routes>` in `App.tsx` | Route table → route elements |
+| `auth/auth.guard.ts` | `auth/ProtectedRoute.tsx` | A guard decides before the page is created; a wrapper component decides while rendering, and shows "Loading…" itself |
+| `auth/auth.service.ts` | `auth/AuthContext.tsx` | `BehaviorSubject` in a root service → `useState` in a context provider; `state$ \| async` → `useAuth()` |
+| `auth/password-change.service.ts`, `auth/password-change-dialogs.component.*` | `auth/PasswordChange.tsx` | Service fields plus a component → one provider that holds the state and renders the dialogs |
+| `status/service-status.service.ts` | `status/ServiceStatusContext.tsx` | `interval` inside `switchMap` → `useEffect` with a timer and its cleanup |
+| `api/api.interceptor.ts`, `api/api-error.ts`, `api/server-trouble.service.ts` | `api/client.ts` | `HttpClient` + interceptor → one `fetch` wrapper |
+| `api/auth-api.service.ts` | `api/auth.ts` | Methods returning Observables → functions returning Promises |
+| `api/health-api.service.ts` | `api/health.ts` | The same |
+| `components/layout.component.*` | `components/Layout.tsx` | `<router-outlet>` → `<Outlet>`, `routerLinkActive` → `<NavLink>` |
+| `components/form-field.component.*` | `components/FormField.tsx` | Took a `FormControl`; now takes `value`, `onChange` and `error` |
+| `components/modal.component.*` | `components/Modal.tsx` | `<ng-content>` and `<ng-content select="[modalAction]">` → `children` and an `actions` prop |
+| `components/confirm-dialog.component.ts`, `password-dialog.component.*`, `alert.component.ts`, `service-status-notice.component.*` | `ConfirmDialog.tsx`, `PasswordDialog.tsx`, `Alert.tsx`, `ServiceStatusNotice.tsx` | `@Input()` → props, `@Output()` → callback props |
+| `pages/*.component.ts` + `.html` | `pages/*Page.tsx` | Class and template → one function; see the next table |
+| `lib/validation.ts`, `lib/messages.ts` | the same files | Nothing: plain TypeScript, identical in both. Move these first |
+| `lib/validators.ts` | none | It only adapted the rules to Reactive Forms. React calls the rules directly while rendering |
+| `lib/ids.ts` | none | React has `useId` |
+| `../styles/tokens.css`, `../styles/global.css` | the same files | One rule less: see below |
+| `app.spec.ts`, `service-status.spec.ts`, `pages/login.component.spec.ts`, `../test/helpers.ts` | `App.test.tsx`, `ServiceStatus.test.tsx`, `pages/LoginPage.test.tsx`, `test/helpers.tsx` | The same 71 tests; see [The tests carried over](#the-tests-carried-over) |
+
+How the ideas map:
+
+| In Angular | In React |
+|---|---|
+| `@Injectable({ providedIn: 'root' })` service with a `BehaviorSubject` | Context provider with `useState`, read through a `useX()` hook |
+| `value$ \| async` in a template | the hook's value; the component re-renders when it changes |
+| `@Input()` / `@Output()` + `EventEmitter` | props / callback props |
+| `<ng-content>` | `children` |
+| `*ngIf`, `*ngFor` | `cond && <X />`, `list.map(...)` with a `key` |
+| Reactive Forms: `FormGroup`, validators, `form.invalid` | `useState` per field; errors worked out from the values on every render |
+| A validator that depends on another field, re-run with `updateValueAndValidity()` | Nothing to do: every render works all errors out again |
+| `HttpInterceptor` | a `fetch` wrapper every call goes through |
+| `CanActivate` guard, `RedirectCommand` with `state` | a wrapper route component, `<Navigate state={...}>` |
+| `router.navigateByUrl(...)` | `useNavigate()` |
+| `subscribe` in the constructor, `unsubscribe` in `ngOnDestroy` | `useEffect` returning its cleanup |
+| `switchMap(() => timer(500))` to wait for typing to stop | `useEffect` with `setTimeout`, cleared in the cleanup |
+| `{{ date \| date: 'longDate' }}` | `Intl.DateTimeFormat` |
+| Component host element (`<app-login>`) in the page | No such element: a component adds only what it returns |
+| Zone.js redraws after every event and timer | A redraw happens when state is set |
+
+Two things in the Angular app existed only because of Angular and were not migrated:
+
+- **The host-element rule** at the top of its `global.css` (`app-root, app-layout, … {
+  display: contents; }`). Each Angular component leaves its own tag in the page, and that
+  rule kept those tags out of the layout. A React component leaves no tag, so the rule was
+  dropped and the rest of the CSS is unchanged.
+- **`changeDetection: ChangeDetectionStrategy.Eager`** on every component. React has no such
+  setting.
+
+The Angular app is classic-style Angular 22: NgModules, zone.js, services holding RxJS
+`BehaviorSubject`s, Reactive Forms, a class interceptor and guard, `*ngIf` and `*ngFor`. If
+the app you are migrating is newer-style Angular (standalone components, signals, `@if`),
+the mapping still holds; signals map to `useState`/`useMemo` even more directly than
+`BehaviorSubject`s do.
+
+### The tests carried over
+
+The client tests mount the whole app at a URL, script `fetch`, and then click and type as a
+user would, finding things by role and label. Nothing in a test body names a component, a
+service or a module, so the 71 tests written for the Angular client run against this one as
+well (Angular's `HttpClient` sends its requests with `fetch`, which is why the same scripted
+server works for both). That made them the migration's safety net: port a page, and its
+tests should pass again without being rewritten.
+
+What the migration changed in the tests, and nothing else:
+
+- imports come from `@testing-library/react` instead of `@testing-library/angular`, and
+  `act` comes from there too instead of from `test/helpers`
+- `renderApp(...)` is no longer awaited
+- typing into a field with `fireEvent` uses `fireEvent.change(...)` instead of
+  `fireEvent.input(...)`
+- three tests no longer wait for the page they act on (`findBy…`, or waiting for a heading):
+  Angular's router shows a guarded page a moment later, React shows it at once. What they
+  assert is the same
+
+### A workable order
+
+For a migration of your own, the order that worked here:
+
+1. Copy `lib/validation.ts`, `lib/messages.ts` and the CSS. They do not change.
+2. Port the test helpers and the tests, so there is something to run against.
+3. Port the services as context providers: API calls, service status, auth.
+4. Port the shared components: FormField, Modal and the dialogs, Layout.
+5. Port the pages one at a time, running that page's tests after each.
 
 ## API
 

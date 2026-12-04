@@ -8,12 +8,27 @@ A deliberately small full-stack web app: register, log in, profile. It is a simp
 to copy from and build on. Keep it simple: do not add options, settings or abstractions the
 task did not ask for.
 
+**It is presented as the result of migrating angular-webapp-basic to React**: the same app
+with an Angular client, and the same server, pages, wording, CSS and client tests. Three
+rules follow:
+
+- **Keep the two in step.** A behaviour or wording change made here belongs in
+  angular-webapp-basic too, and the other way round; say so in the change if you only made
+  one. The client tests are shared: keep a test's body free of React (no component names, no
+  hooks) so the same test runs against either client.
+- **The Angular app comes first in the story.** Write of it as the original and of this app as
+  what it was migrated to.
+- **Every comparison between the two lives in this project**, in `README.md` under "Migrated
+  from Angular". angular-webapp-basic's README, CLAUDE.md and code comments do not mention
+  this project or react-webapp-plus, on purpose. Do not add such a mention there.
+
 - `client/` — React 19 + TypeScript, built with Vite.
 - `server/` — Express 5 + TypeScript. JSON API under `/api`.
 - PostgreSQL 16 runs from `docker-compose.yml`, on host port 5433.
 - Ports are deliberately not the usual defaults (web 5175, API 3002, PostgreSQL 5433),
   and the Compose project and databases have their own names, so this app runs side by side
-  with react-webapp-plus (5173, 3000, 5432). Do not move them back to the defaults. The
+  with react-webapp-plus (5173, 3000, 5432) and angular-webapp-basic (4202, 3004, 5434). Do
+  not move them back to the defaults. The
   session cookie is named `basic_sid` for the same reason: cookies ignore the port.
 - One `.env` at the root configures both sides. `.env.example` documents every variable.
 - `client/vite.config.ts` reads that `.env` itself, for the ports only. Do not switch it to
