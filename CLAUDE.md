@@ -28,7 +28,7 @@ Run from the repository root.
 |---|---|
 | `npm run db:up` | Start PostgreSQL, wait until healthy |
 | `npm run db:down` | Stop PostgreSQL (data is kept) |
-| `npm run dev` | Check the ports, start PostgreSQL (both in `predev`), then API (port 3002) and web app (port 5175) with reload, then open the app in the browser once the API answers (`BROWSER=none` to skip; the plugin is in `client/vite.config.ts`) |
+| `npm run dev` | Check the ports, start PostgreSQL (both in `predev`), then API (port 3002) and web app (port 5175) with reload, then open the app in the browser once the API answers (`BROWSER=none` to skip; the plugin is in `client/vite.config.ts`). The same plugin holds `/api` requests until the API first answers, so a page left open from the last run does not report an outage |
 | `npm run dev:stop` | Stop the API and web app that `npm run dev` started, from any terminal. PostgreSQL keeps running |
 | `npm run stop` | Stop everything from any terminal: the dev servers and PostgreSQL. Data is kept |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
