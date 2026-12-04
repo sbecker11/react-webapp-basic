@@ -11,6 +11,7 @@
     "start": "node dist/server.js",
     "list-users": "tsx src/cli/list-users.ts",
     "delete-user-email": "tsx src/cli/delete-user-email.ts",
+    "force-password": "tsx src/cli/force-password.ts",
     "health-check": "tsx src/cli/health-check.ts",
     "test": "vitest run --coverage",
     "test:check-db": "tsx test/check-database.ts",

@@ -40,6 +40,16 @@ export const profileSchema = z
     }
   });
 
+/**
+ * What the force-password terminal command takes. Not a request body: no route uses it. It
+ * is here so a forced password and its hint obey the same rules as ones typed into the pages.
+ */
+export const forcePasswordSchema = z.object({
+  email,
+  password: newPassword,
+  passwordHint: passwordHint.optional(),
+});
+
 /** Parses a request body or throws a 400 listing which fields were rejected. */
 export function parse<T>(schema: z.ZodType<T>, data: unknown): T {
   const result = schema.safeParse(data);

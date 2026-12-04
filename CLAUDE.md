@@ -33,6 +33,7 @@ Run from the repository root.
 | `npm run stop` | Stop everything from any terminal: the dev servers and PostgreSQL. Data is kept |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
+| `npm run force-password -- someone@example.com "new password" "hint"` | Set that user's password without the current one, for someone who forgot theirs. The hint is optional; without one the old hint is cleared. Signs them out everywhere. No confirmation, no undo. npm repeats the command, password included, on screen: add `-s` (`npm run -s force-password -- …`) to stop that |
 | `npm run health-check` | Say which back-end services are up (API server, database), and how to start the rest. Exit code 1 if any is down |
 | `npm test` | Server tests (need PostgreSQL running; `npm test` checks first with `server/test/check-database.ts` and stops with one line if it is not; `globalSetup.ts` does the same when Vitest is started directly), then client tests, each followed by a coverage report |
 | `npm run typecheck` | Type-check both packages |
@@ -109,7 +110,10 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
    the current password and saves nothing if it is wrong. A session alone must never be enough.
    The rule lives in `updateProfile` (`services/auth.ts`), not in the page's dialog; sending
    the saved name back unchanged is not a change. A new email or password also signs out every
-   other session; a new name does not.
+   other session; a new name does not. The one way around the current password is the
+   `force-password` terminal command (`forcePassword` in `services/auth.ts`): it is not on the
+   service object the routes get, and no route may ever call it. It keeps every other rule
+   (password length, hint rules, hash only) and ends all of that user's sessions.
 8. The password hint (`users.password_hint`) is plain text, so `hintFor` (`services/auth.ts`)
    refuses one that contains its password. It is written only together with a password: at
    registration, or with a new password, which replaces the old hint or clears it. It is in
@@ -141,11 +145,14 @@ say why.
 - A session can read the account's password hint. Someone holding a borrowed or stolen
   session still cannot change anything without the password, but the hint may help them
   guess it. That is the cost of showing the hint to its owner.
-- No password reset, and neither sign-up nor an email change verifies the address. A typo in
-  a new email is only recoverable while the user still knows the password.
-- `list-users` prints ids and emails to the terminal, and `delete-user-email` deletes without
-  asking. Both act on the database named in `.env`: fine locally, think before pointing them
-  at real data.
+- No password reset in the app, and neither sign-up nor an email change verifies the address.
+  A forgotten password is only recoverable by someone with a terminal and the database:
+  `npm run force-password`. A typo in a new email is only recoverable while the user still
+  knows the password.
+- `list-users` prints ids and emails to the terminal, `delete-user-email` deletes without
+  asking, and `force-password` replaces a password without asking and takes it on the command
+  line, where it stays in the shell history. All three act on the database named in `.env`:
+  fine locally, think before pointing them at real data.
 - English only; text is written directly in the pages.
 - Dark theme only; there is no light theme and no theme setting.
 - The API survives the database going away, but it still will not start without it.

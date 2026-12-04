@@ -80,6 +80,7 @@ terminal, `npm run stop` does both.
 | `npm run stop` | Stop everything from any terminal: the API, the web app and PostgreSQL (your data is kept) |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
 | `npm run delete-user-email -- someone@example.com` | Delete the user with that email, and their sessions. No confirmation, no undo |
+| `npm run force-password -- someone@example.com "new password" "hint"` | Set that user's password without the current one, for someone who forgot theirs. The hint is optional; without one the old hint is cleared. Signs them out everywhere. No confirmation, no undo. npm repeats the command, password included, on screen: add `-s` (`npm run -s force-password -- …`) to stop that |
 | `npm run health-check` | Say whether the API server and the database are up, and how to start whichever is not. Exits with 1 if either is down |
 | `npm test` | Run all tests (needs `db:up` first; if the database does not answer it says so in one line and runs no tests), each half followed by a coverage table. Browsable pages go to `server/coverage/` and `client/coverage/` |
 | `npm run typecheck` | Check types in both halves |

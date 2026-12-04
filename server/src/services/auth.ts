@@ -33,6 +33,33 @@ function hintFor(password: string, hint: string | undefined): string | null {
   return hint;
 }
 
+/**
+ * Sets a user's password without asking for the current one, for the force-password terminal
+ * command: the way back in for someone who forgot theirs. Deliberately not part of the
+ * service the routes get, and no route may ever call it: over HTTP a password change always
+ * needs the current password (see `updateProfile`).
+ *
+ * The hint is replaced by the one given, or cleared. Every session of that user ends, so
+ * whoever was signed in with the old password has to sign in again with the new one.
+ * Returns the user, or null when nobody has that email, and then nothing is changed.
+ */
+export async function forcePassword(
+  pool: pg.Pool,
+  input: { email: string; password: string; passwordHint?: string },
+): Promise<User | null> {
+  const passwordHint = hintFor(input.password, input.passwordHint);
+  const row = await users.findUserByEmail(pool, input.email);
+  if (!row) return null;
+  const passwordHash = await hashPassword(input.password);
+  // One transaction: the new password and the sign-out happen together or not at all.
+  const updated = await withTransaction(pool, async (tx) => {
+    const saved = await users.setPassword(tx, row.id, passwordHash, passwordHint);
+    await sessions.deleteSessionsForUser(tx, row.id);
+    return saved;
+  });
+  return updated ? toUser(updated) : null;
+}
+
 /** All account rules live here. Routes only parse input and shape responses. */
 export function createAuthService({ pool, config }: AuthDeps) {
   async function startSession(userId: string): Promise<Session> {

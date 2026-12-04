@@ -33,6 +33,11 @@ export async function deleteSessionByHash(q: Queryable, tokenHash: string): Prom
   await q.query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash]);
 }
 
+/** Signs the user out everywhere. */
+export async function deleteSessionsForUser(q: Queryable, userId: string): Promise<void> {
+  await q.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+}
+
 /** Signs the user out everywhere except the session with this token hash. */
 export async function deleteOtherSessionsForUser(
   q: Queryable,

@@ -87,6 +87,26 @@ export async function updateProfile(
   return rows[0]!;
 }
 
+/**
+ * Replaces the password hash and, with it, the hint: null clears the one that described the
+ * old password. Returns null if the user no longer exists.
+ */
+export async function setPassword(
+  q: Queryable,
+  userId: string,
+  passwordHash: string,
+  passwordHint: string | null,
+): Promise<UserRow | null> {
+  const { rows } = await q.query<UserRow>(
+    `UPDATE users
+     SET password_hash = $2, password_hint = $3, updated_at = now()
+     WHERE id = $1
+     RETURNING ${COLUMNS}`,
+    [userId, passwordHash, passwordHint],
+  );
+  return rows[0] ?? null;
+}
+
 /** What the list-users terminal command shows. Deliberately no password hash. */
 export interface UserListing {
   /** The primary key. It never changes, unlike the name and email. */
