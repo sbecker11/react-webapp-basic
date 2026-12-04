@@ -1,16 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
 import { errorMessage } from '../lib/messages';
-import {
-  isValid,
-  validateCurrentPassword,
-  validateEmail,
-  validateNewPassword,
-  validateRequired,
-} from '../lib/validation';
+import { isValid, validateCurrentPassword, validateEmail, validateRequired } from '../lib/validation';
 import { useServiceDown } from '../status/ServiceStatusContext';
 
 /** Server error codes that belong next to one field rather than above the form. */
@@ -25,7 +20,6 @@ export function ProfilePage() {
   const servicesDown = useServiceDown();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
-  const [newPassword, setNewPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -36,11 +30,10 @@ export function ProfilePage() {
 
   // Each value is compared with what is saved, so typing the old one back counts as no change.
   const nameChanged = displayName.trim() !== user.displayName;
+  // The email is how you sign in, so changing it needs the current password. The password
+  // itself is changed on its own page (ChangePasswordPage).
   const emailChanged = email.trim().toLowerCase() !== user.email;
-  const passwordChanged = newPassword !== '';
-  // Email and password are how you sign in, so changing either needs the current password.
-  const changesSignIn = emailChanged || passwordChanged;
-  const hasChanges = nameChanged || changesSignIn;
+  const hasChanges = nameChanged || emailChanged;
 
   /** Wraps a field's setter: any edit means the "saved" message no longer describes the form. */
   function editing(set: (value: string) => void) {
@@ -55,8 +48,7 @@ export function ProfilePage() {
     const errors: Record<string, string | null> = {
       displayName: validateRequired(displayName),
       email: validateEmail(email),
-      newPassword: passwordChanged ? validateNewPassword(newPassword) : null,
-      currentPassword: changesSignIn ? validateCurrentPassword(currentPassword) : null,
+      currentPassword: emailChanged ? validateCurrentPassword(currentPassword) : null,
     };
     setFieldErrors(errors);
     if (!isValid(errors)) return;
@@ -67,14 +59,11 @@ export function ProfilePage() {
     try {
       await updateProfile({
         displayName: displayName.trim(),
-        ...(emailChanged ? { email: email.trim() } : {}),
-        ...(passwordChanged ? { newPassword } : {}),
-        ...(changesSignIn ? { currentPassword } : {}),
+        ...(emailChanged ? { email: email.trim(), currentPassword } : {}),
       });
-      setNewPassword('');
       setCurrentPassword('');
       setSavedMessage(
-        changesSignIn
+        emailChanged
           ? 'Your changes were saved. Other devices were signed out.'
           : 'Your changes were saved.',
       );
@@ -121,16 +110,6 @@ export function ProfilePage() {
           error={fieldErrors.email}
         />
         <FormField
-          label="New password"
-          name="newPassword"
-          type="password"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={editing(setNewPassword)}
-          error={fieldErrors.newPassword}
-          hint="At least 8 characters. Leave blank to keep your current password."
-        />
-        <FormField
           label="Current password"
           name="currentPassword"
           type="password"
@@ -138,13 +117,16 @@ export function ProfilePage() {
           value={currentPassword}
           onChange={editing(setCurrentPassword)}
           error={fieldErrors.currentPassword}
-          hint="Needed only to change your email or password."
+          hint="Needed only to change your email."
         />
 
         <button type="submit" className="btn btn-primary" disabled={submitting || !hasChanges || servicesDown}>
           Save changes
         </button>
       </form>
+      <p>
+        <Link to="/profile/password">Change password</Link>
+      </p>
     </section>
   );
 }

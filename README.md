@@ -3,10 +3,13 @@
 A small full-stack web app to copy from: React + TypeScript (Vite), Express, PostgreSQL in
 Docker, with tests on both sides.
 
-**Pages:** home, register, log in, profile.
-**Profile:** change your name, email and password. Changing the email or password asks for
-your current password and signs out your other devices. Save changes stays disabled until
-something differs from what is saved.
+**Pages:** home, register, log in, profile, change password.
+**Profile:** change your name and email. Changing the email asks for your current password
+and signs out your other devices. Save changes stays disabled until something differs from
+what is saved.
+**Change password** has its own page, linked from the profile. It asks for the new and the
+current password, asks "Change your password?" before anything is sent, and says so in a
+second dialog once it is done. Your other devices are signed out.
 **Dark theme only.** There is no light theme and no theme setting.
 **Log out** asks for confirmation, then returns to the home page.
 

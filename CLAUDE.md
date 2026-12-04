@@ -95,8 +95,9 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
 4. Login gives one error for unknown email and wrong password.
 5. The `User` object sent to the client never contains `password_hash`.
 6. Never log passwords, tokens, or request bodies from `/api/auth` or `PATCH /api/me`.
-7. Changing the email or password needs the current password, saves nothing if it is wrong,
-   and signs out every other session. A session alone must never be enough.
+7. Changing the email (profile page) or the password (change-password page) needs the current
+   password, saves nothing if it is wrong, and signs out every other session. A session alone
+   must never be enough.
 
 Items 1, 2, 4, 5 and 7 each have a test in `server/test/auth.test.ts`, which also checks the
 cookie is `httpOnly`. If you change one deliberately, change its test in the same commit and

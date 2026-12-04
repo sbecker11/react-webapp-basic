@@ -122,39 +122,18 @@ describe('profile', () => {
     expect(save).toBeDisabled();
   });
 
-  it('changes the password, then empties the password fields', async () => {
-    let submitted: unknown;
-    mockApi({
-      'GET /api/me': { status: 200, body: { user: alice } },
-      'PATCH /api/me': (body) => {
-        submitted = body;
-        return { status: 200, body: { user: alice } };
-      },
-    });
+  it('links to the change-password page and has no password field of its own', async () => {
+    mockApi({ 'GET /api/me': { status: 200, body: { user: alice } } });
     renderApp('/profile');
     const user = userEvent.setup();
 
-    const next = await screen.findByLabelText('New password');
-    const current = screen.getByLabelText('Current password');
-    const save = screen.getByRole('button', { name: 'Save changes' });
+    const link = await screen.findByRole('link', { name: 'Change password' });
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
 
-    // The current password alone changes nothing, so there is still nothing to save.
-    await user.type(current, 'correct-horse-battery');
-    expect(save).toBeDisabled();
+    await user.click(link);
 
-    await user.type(next, 'a-brand-new-password');
-    expect(save).toBeEnabled();
-    await user.click(save);
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Other devices were signed out.');
-    expect(submitted).toEqual({
-      displayName: alice.displayName,
-      newPassword: 'a-brand-new-password',
-      currentPassword: 'correct-horse-battery',
-    });
-    expect(next).toHaveValue('');
-    expect(current).toHaveValue('');
-    expect(save).toBeDisabled();
+    expect(await screen.findByRole('heading', { name: 'Change password' })).toBeInTheDocument();
+    expect(screen.getByLabelText('New password')).toBeInTheDocument();
   });
 
   it('changes the email', async () => {
@@ -197,13 +176,14 @@ describe('profile', () => {
     renderApp('/profile');
     const user = userEvent.setup();
 
-    await user.type(await screen.findByLabelText('New password'), 'short');
+    const email = await screen.findByLabelText('Email');
+    await user.clear(email);
+    await user.type(email, 'alice.new@example.test');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription(
       /This field is required\./,
     );
-    expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'PATCH' }));
   });
 
@@ -215,9 +195,11 @@ describe('profile', () => {
     renderApp('/profile');
     const user = userEvent.setup();
 
-    const current = await screen.findByLabelText('Current password');
+    const email = await screen.findByLabelText('Email');
+    const current = screen.getByLabelText('Current password');
+    await user.clear(email);
+    await user.type(email, 'alice.new@example.test');
     await user.type(current, 'not-the-password');
-    await user.type(screen.getByLabelText('New password'), 'a-brand-new-password');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('That is not your current password.')).toBeInTheDocument();
@@ -262,6 +244,131 @@ describe('profile', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Your changes were saved.');
     expect(submitted).toEqual({ displayName: 'Alicia' });
+  });
+});
+
+describe('change password', () => {
+  const signedIn = { status: 200, body: { user: alice } };
+  /** The question asked before the change, or the announcement after it. */
+  const findDialog = (name: string) => screen.findByRole('dialog', { name });
+
+  /** Fills in both fields, ready to press Change password. */
+  async function fillIn(user: ReturnType<typeof userEvent.setup>) {
+    const next = await screen.findByLabelText('New password');
+    const current = screen.getByLabelText('Current password');
+    await user.type(next, 'a-brand-new-password');
+    await user.type(current, 'correct-horse-battery');
+    return { next, current, submit: screen.getByRole('button', { name: 'Change password' }) };
+  }
+
+  it('sends a signed-out visitor to the login page', async () => {
+    mockApi();
+    renderApp('/profile/password');
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  });
+
+  it('shows what is wrong with the fields and asks nothing', async () => {
+    const fetchMock = mockApi({ 'GET /api/me': signedIn });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('New password'), 'short');
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+
+    expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription(
+      /This field is required\./,
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'PATCH' }));
+  });
+
+  it('asks first, and sends nothing until the answer is yes', async () => {
+    let submitted: unknown;
+    const fetchMock = mockApi({
+      'GET /api/me': signedIn,
+      'PATCH /api/me': (body) => {
+        submitted = body;
+        return signedIn;
+      },
+    });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+    const { next, current, submit } = await fillIn(user);
+
+    await user.click(submit);
+
+    const question = await findDialog('Change your password?');
+    expect(question).toHaveTextContent('Every other device signed in to this account will be signed out.');
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'PATCH' }));
+
+    await user.click(within(question).getByRole('button', { name: 'Change password' }));
+
+    // The saved name goes along unchanged, because the server's profile update always takes it.
+    const announcement = await findDialog('Password changed');
+    expect(submitted).toEqual({
+      displayName: alice.displayName,
+      newPassword: 'a-brand-new-password',
+      currentPassword: 'correct-horse-battery',
+    });
+    expect(announcement).toHaveTextContent('Your password was changed. Other devices were signed out.');
+    expect(screen.queryByRole('dialog', { name: 'Change your password?' })).not.toBeInTheDocument();
+
+    await user.click(within(announcement).getByRole('button', { name: 'OK' }));
+
+    // Still on the page, with the fields emptied and the message left behind.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Change password' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Your password was changed.');
+    expect(next).toHaveValue('');
+    expect(current).toHaveValue('');
+    expect(screen.getByRole('link', { name: 'Back to profile' })).toHaveAttribute('href', '/profile');
+  });
+
+  it('changes nothing when the question is cancelled, and keeps what was typed', async () => {
+    const fetchMock = mockApi({ 'GET /api/me': signedIn, 'PATCH /api/me': signedIn });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+    const { next, current, submit } = await fillIn(user);
+
+    await user.click(submit);
+    await user.click(within(await findDialog('Change your password?')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Escape answers no as well.
+    await user.click(submit);
+    await findDialog('Change your password?');
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'PATCH' }));
+    expect(next).toHaveValue('a-brand-new-password');
+    expect(current).toHaveValue('correct-horse-battery');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('says so next to the field when the current password is wrong', async () => {
+    mockApi({
+      'GET /api/me': signedIn,
+      'PATCH /api/me': { status: 403, body: { error: { code: 'wrong_current_password' } } },
+    });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+    const { next, current, submit } = await fillIn(user);
+
+    await user.click(submit);
+    await user.click(
+      within(await findDialog('Change your password?')).getByRole('button', { name: 'Change password' }),
+    );
+
+    expect(await screen.findByText('That is not your current password.')).toBeInTheDocument();
+    expect(current).toBeInvalid();
+    // No question left open, no announcement, and nothing typed is lost.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(next).toHaveValue('a-brand-new-password');
   });
 });
 
