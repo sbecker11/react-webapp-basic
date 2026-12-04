@@ -4,12 +4,14 @@ A small full-stack web app to copy from: React + TypeScript (Vite), Express, Pos
 Docker, with tests on both sides.
 
 **Pages:** home, register, log in, profile, change password.
-**Profile:** change your name and email. Changing the email asks for your current password
-and signs out your other devices. Save changes stays disabled until something differs from
-what is saved.
-**Change password** has its own page, linked from the profile. It asks for the new and the
-current password, asks "Change your password?" before anything is sent, and says so in a
-second dialog once it is done. Your other devices are signed out.
+**Profile:** change your name and email. Save changes opens a dialog that asks for your
+current password; nothing is sent until you give it, and a wrong one keeps the dialog open for
+another try. A new email also signs out your other devices. Save changes stays disabled until
+something differs from what is saved.
+**Change password** has its own page, linked from the profile. It has three fields: current
+password, new password, and the new password again; if the two do not match nothing is asked
+or sent. It then asks "Change your password?" before anything is sent, and says so in a second
+dialog once it is done. Your other devices are signed out.
 **Dark theme only.** There is no light theme and no theme setting.
 **Log out** asks for confirmation, then returns to the home page.
 
@@ -108,6 +110,7 @@ in `.env` (and the two `DATABASE_URL` lines to match `POSTGRES_PORT`).
 client/src
   pages/        one file per page
   components/   Layout, FormField, Alert, Modal, ConfirmDialog,
+                PasswordDialog (asks for the current password),
                 ServiceStatusNotice (outage dialog)
   auth/         AuthContext (who is signed in), ProtectedRoute
   status/       ServiceStatusContext (which back-end services are down)
@@ -144,9 +147,10 @@ All bodies are JSON. Errors are `{ "error": { "code": "...", "fields"?: { ... } 
 
 - **Sessions are random tokens in an httpOnly cookie**, stored hashed in PostgreSQL, rather
   than JWTs. Logging out deletes the session, so it stops working at once.
-- **Changing the email or password needs the current password**, not just a session, and
-  signs out every other device. A session left open on a shared computer cannot take the
-  account over.
+- **Changing the name, email or password needs the current password**, not just a session.
+  The server checks it; the dialog on the profile page is only how the page asks. A new email
+  or password also signs out every other device, so a session left open on a shared computer
+  cannot take the account over. A new name signs nobody out.
 - **A database outage does not take the API down.** While the database is unreachable each
   request that needs it answers 500 `internal_error`; when it is back, requests work again
   with no restart. The pool's `error` handler in `server/src/db.ts` is what makes this so.

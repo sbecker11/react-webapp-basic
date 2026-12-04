@@ -71,8 +71,8 @@ export function createAuthService({ pool, config }: AuthDeps) {
     },
 
     /**
-     * Saves the name, and the email and password when given. Changing either of those
-     * needs the current password and signs out every other device.
+     * Saves the name, and the email and password when given. Changing any of the three needs
+     * the current password; changing the email or password also signs out every other device.
      * `sessionToken` is the session making the request: it is the one that stays signed in.
      */
     async updateProfile(
@@ -81,12 +81,14 @@ export function createAuthService({ pool, config }: AuthDeps) {
       sessionToken: string,
     ): Promise<User> {
       const changesSignIn = changes.email !== undefined || changes.newPassword !== undefined;
+      const saved = await users.findUserById(pool, userId);
+      // The name is always sent, so sending the saved one back is not a change.
+      const changesName = changes.displayName !== saved?.display_name;
       let passwordHash: string | null = null;
-      if (changesSignIn) {
+      if (changesSignIn || changesName) {
         // A session alone is not enough here: a borrowed or stolen session must not be
-        // able to take the account over by changing its email or password.
-        const row = await users.findUserById(pool, userId);
-        const ok = row ? await verifyPassword(changes.currentPassword ?? '', row.password_hash) : false;
+        // able to take the account over by changing its email or password, or rename it.
+        const ok = saved ? await verifyPassword(changes.currentPassword ?? '', saved.password_hash) : false;
         if (!ok) throw new AppError(403, 'wrong_current_password');
         if (changes.newPassword !== undefined) passwordHash = await hashPassword(changes.newPassword);
       }

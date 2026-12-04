@@ -115,11 +115,32 @@ describe('profile', () => {
     const browser = ctx.browser();
     await browser.post('/api/auth/register').send(alice);
 
-    const res = await browser.patch('/api/me').send({ displayName: '  Alicia  ' });
+    const res = await browser
+      .patch('/api/me')
+      .send({ displayName: '  Alicia  ', currentPassword: alice.password });
 
     expect(res.status).toBe(200);
     expect(res.body.user.displayName).toBe('Alicia');
     expect((await browser.get('/api/me')).body.user.displayName).toBe('Alicia');
+  });
+
+  it('will not change the name without the current password, or with a wrong one', async () => {
+    const browser = ctx.browser();
+    await browser.post('/api/auth/register').send(alice);
+
+    const without = await browser.patch('/api/me').send({ displayName: 'Mallory' });
+    expect(without.status).toBe(403);
+    expect(without.body.error.code).toBe('wrong_current_password');
+
+    const wrong = await browser
+      .patch('/api/me')
+      .send({ displayName: 'Mallory', currentPassword: 'not-the-password' });
+    expect(wrong.status).toBe(403);
+    expect((await browser.get('/api/me')).body.user.displayName).toBe(alice.displayName);
+
+    // Sending the saved name back changes nothing, so it needs no password.
+    const same = await browser.patch('/api/me').send({ displayName: alice.displayName });
+    expect(same.status).toBe(200);
   });
 
   it('rejects an empty display name', async () => {
@@ -279,7 +300,7 @@ describe('profile', () => {
     const phone = ctx.browser();
     await phone.post('/api/auth/login').send(alice);
 
-    await laptop.patch('/api/me').send({ displayName: 'Alicia' });
+    await laptop.patch('/api/me').send({ displayName: 'Alicia', currentPassword: alice.password });
 
     expect((await phone.get('/api/me')).body.user.displayName).toBe('Alicia');
   });

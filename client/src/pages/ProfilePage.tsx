@@ -4,15 +4,10 @@ import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
+import { PasswordDialog } from '../components/PasswordDialog';
 import { errorMessage } from '../lib/messages';
-import { isValid, validateCurrentPassword, validateEmail, validateRequired } from '../lib/validation';
+import { isValid, validateEmail, validateRequired } from '../lib/validation';
 import { useServiceDown } from '../status/ServiceStatusContext';
-
-/** Server error codes that belong next to one field rather than above the form. */
-const FIELD_FOR_ERROR: Record<string, string> = {
-  wrong_current_password: 'currentPassword',
-  email_taken: 'email',
-};
 
 /** Rendered only inside ProtectedRoute, so a user is always present. */
 export function ProfilePage() {
@@ -20,18 +15,20 @@ export function ProfilePage() {
   const servicesDown = useServiceDown();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
-  const [currentPassword, setCurrentPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // The dialog that asks for the current password, and what the server said about it.
+  const [askingPassword, setAskingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   if (!user) return null;
 
   // Each value is compared with what is saved, so typing the old one back counts as no change.
+  // Either change is confirmed with the current password, which a dialog asks for on save.
+  // The password itself is changed on its own page (ChangePasswordPage).
   const nameChanged = displayName.trim() !== user.displayName;
-  // The email is how you sign in, so changing it needs the current password. The password
-  // itself is changed on its own page (ChangePasswordPage).
   const emailChanged = email.trim().toLowerCase() !== user.email;
   const hasChanges = nameChanged || emailChanged;
 
@@ -43,25 +40,31 @@ export function ProfilePage() {
     };
   }
 
-  async function onSubmit(event: FormEvent) {
+  /** Checks the fields, then asks for the password. Nothing is sent until it is given. */
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
     const errors: Record<string, string | null> = {
       displayName: validateRequired(displayName),
       email: validateEmail(email),
-      currentPassword: emailChanged ? validateCurrentPassword(currentPassword) : null,
     };
     setFieldErrors(errors);
     if (!isValid(errors)) return;
 
     setFormError(null);
     setSavedMessage(null);
+    setPasswordError(null);
+    setAskingPassword(true);
+  }
+
+  async function save(currentPassword: string) {
     setSubmitting(true);
     try {
       await updateProfile({
         displayName: displayName.trim(),
-        ...(emailChanged ? { email: email.trim(), currentPassword } : {}),
+        ...(emailChanged ? { email: email.trim() } : {}),
+        currentPassword,
       });
-      setCurrentPassword('');
+      setAskingPassword(false);
       setSavedMessage(
         emailChanged
           ? 'Your changes were saved. Other devices were signed out.'
@@ -69,8 +72,14 @@ export function ProfilePage() {
       );
     } catch (caught) {
       // Nothing was saved. Put the message next to the field it is about, when there is one.
-      const field = caught instanceof ApiError ? FIELD_FOR_ERROR[caught.code] : undefined;
-      if (field) setFieldErrors({ ...errors, [field]: errorMessage(caught) });
+      const code = caught instanceof ApiError ? caught.code : null;
+      if (code === 'wrong_current_password') {
+        // The dialog stays open for another try.
+        setPasswordError(errorMessage(caught));
+        return;
+      }
+      setAskingPassword(false);
+      if (code === 'email_taken') setFieldErrors((errors) => ({ ...errors, email: errorMessage(caught) }));
       else setFormError(errorMessage(caught));
     } finally {
       setSubmitting(false);
@@ -89,7 +98,7 @@ export function ProfilePage() {
         <dd>{memberSince}</dd>
       </dl>
 
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="form">
+      <form onSubmit={onSubmit} noValidate className="form">
         {formError && <Alert kind="error">{formError}</Alert>}
         {savedMessage && <Alert kind="success">{savedMessage}</Alert>}
         <FormField
@@ -109,16 +118,6 @@ export function ProfilePage() {
           onChange={editing(setEmail)}
           error={fieldErrors.email}
         />
-        <FormField
-          label="Current password"
-          name="currentPassword"
-          type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={editing(setCurrentPassword)}
-          error={fieldErrors.currentPassword}
-          hint="Needed only to change your email."
-        />
 
         <button type="submit" className="btn btn-primary" disabled={submitting || !hasChanges || servicesDown}>
           Save changes
@@ -127,6 +126,22 @@ export function ProfilePage() {
       <p>
         <Link to="/profile/password">Change password</Link>
       </p>
+
+      {/* An outage that starts while the question is open withdraws it: saving cannot work. */}
+      {askingPassword && !servicesDown && (
+        <PasswordDialog
+          title="Enter your current password"
+          confirmLabel="Save changes"
+          cancelLabel="Cancel"
+          error={passwordError}
+          busy={submitting}
+          onConfirm={(currentPassword) => void save(currentPassword)}
+          onCancel={() => setAskingPassword(false)}
+        >
+          Your current password is needed to save these changes.
+          {emailChanged && ' Your other devices will be signed out.'}
+        </PasswordDialog>
+      )}
     </section>
   );
 }

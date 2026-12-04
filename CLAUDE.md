@@ -84,6 +84,8 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
   `npm run health-check` (`server/src/cli/health-check.ts`) needs the same probe, plus a name
   and a start hint.
 - **Dialogs** are built on `components/Modal.tsx`, which handles focus, Tab and Escape.
+  `ConfirmDialog` asks a yes-or-no question; `PasswordDialog` asks for the current password.
+  Mark the element that should take focus with `data-autofocus`.
 - **Client validation mirrors the server** (`client/src/lib/validation.ts` and
   `server/src/http/validation.ts`). Change both together; the server is the authority.
 
@@ -95,9 +97,11 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
 4. Login gives one error for unknown email and wrong password.
 5. The `User` object sent to the client never contains `password_hash`.
 6. Never log passwords, tokens, or request bodies from `/api/auth` or `PATCH /api/me`.
-7. Changing the email (profile page) or the password (change-password page) needs the current
-   password, saves nothing if it is wrong, and signs out every other session. A session alone
-   must never be enough.
+7. Changing the name or the email (profile page) or the password (change-password page) needs
+   the current password and saves nothing if it is wrong. A session alone must never be enough.
+   The rule lives in `updateProfile` (`services/auth.ts`), not in the page's dialog; sending
+   the saved name back unchanged is not a change. A new email or password also signs out every
+   other session; a new name does not.
 
 Items 1, 2, 4, 5 and 7 each have a test in `server/test/auth.test.ts`, which also checks the
 cookie is `httpOnly`. If you change one deliberately, change its test in the same commit and

@@ -16,8 +16,10 @@ const DONE = 'Your password was changed. Other devices were signed out.';
 export function ChangePasswordPage() {
   const { user, updateProfile } = useAuth();
   const servicesDown = useServiceDown();
-  const [newPassword, setNewPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  // Typed twice so a slip of the finger is caught here; only one copy is sent.
+  const [confirmation, setConfirmation] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<string | null>(null);
   // The question before the change, and the announcement after it.
@@ -43,8 +45,9 @@ export function ChangePasswordPage() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     const errors = {
-      newPassword: validateNewPassword(newPassword),
       currentPassword: validateCurrentPassword(currentPassword),
+      newPassword: validateNewPassword(newPassword),
+      confirmation: confirmation === newPassword ? null : 'The passwords do not match.',
     };
     setFieldErrors(errors);
     if (!isValid(errors)) return;
@@ -58,8 +61,9 @@ export function ChangePasswordPage() {
     setSubmitting(true);
     try {
       await updateProfile({ displayName, newPassword, currentPassword });
-      setNewPassword('');
       setCurrentPassword('');
+      setNewPassword('');
+      setConfirmation('');
       setChanged(true);
       setAnnouncing(true);
     } catch (caught) {
@@ -82,6 +86,15 @@ export function ChangePasswordPage() {
         {formError && <Alert kind="error">{formError}</Alert>}
         {changed && <Alert kind="success">{DONE}</Alert>}
         <FormField
+          label="Current password"
+          name="currentPassword"
+          type="password"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={editing(setCurrentPassword)}
+          error={fieldErrors.currentPassword}
+        />
+        <FormField
           label="New password"
           name="newPassword"
           type="password"
@@ -92,13 +105,13 @@ export function ChangePasswordPage() {
           hint="At least 8 characters."
         />
         <FormField
-          label="Current password"
-          name="currentPassword"
+          label="Confirm new password"
+          name="confirmation"
           type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={editing(setCurrentPassword)}
-          error={fieldErrors.currentPassword}
+          autoComplete="new-password"
+          value={confirmation}
+          onChange={editing(setConfirmation)}
+          error={fieldErrors.confirmation}
         />
         <button type="submit" className="btn btn-primary" disabled={submitting || servicesDown}>
           Change password
