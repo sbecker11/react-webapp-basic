@@ -118,6 +118,8 @@ describe('the buttons during an outage', () => {
     renderApp('/profile/password');
     await dismissDialog();
 
+    // Something is typed, so the outage is the only thing keeping the button off.
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a-brand-new-password' } });
     const submit = screen.getByRole('button', { name: 'Change password' });
     expect(submit).toBeDisabled();
 

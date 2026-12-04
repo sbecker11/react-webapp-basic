@@ -32,6 +32,9 @@ export function ChangePasswordPage() {
   if (!user) return null;
   // The server's profile update always takes the name, so the saved one goes along unchanged.
   const displayName = user.displayName;
+  // With every field empty there is nothing to change, so the button stays off. One typed
+  // character turns it on, and pressing it then says what is wrong with the other fields.
+  const hasInput = currentPassword !== '' || newPassword !== '' || confirmation !== '';
 
   /** Wraps a field's setter: any edit means the "changed" message no longer describes the form. */
   function editing(set: (value: string) => void) {
@@ -113,7 +116,7 @@ export function ChangePasswordPage() {
           onChange={editing(setConfirmation)}
           error={fieldErrors.confirmation}
         />
-        <button type="submit" className="btn btn-primary" disabled={submitting || servicesDown}>
+        <button type="submit" className="btn btn-primary" disabled={submitting || !hasInput || servicesDown}>
           Change password
         </button>
       </form>

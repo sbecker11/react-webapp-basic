@@ -16,6 +16,12 @@ export function Layout() {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  /** Leaves whatever page is open for the home page, then asks. Nothing is sent yet. */
+  function onLogoutClick() {
+    navigate('/');
+    setConfirmingLogout(true);
+  }
+
   async function onConfirmLogout() {
     setLoggingOut(true);
     try {
@@ -47,7 +53,7 @@ export function Layout() {
                 <button
                   type="button"
                   className="btn-link"
-                  onClick={() => setConfirmingLogout(true)}
+                  onClick={onLogoutClick}
                   disabled={servicesDown}
                 >
                   Log out
@@ -75,9 +81,7 @@ export function Layout() {
           busy={loggingOut}
           onConfirm={() => void onConfirmLogout()}
           onCancel={() => setConfirmingLogout(false)}
-        >
-          You will need to log in again to see your profile.
-        </ConfirmDialog>
+        />
       )}
     </div>
   );

@@ -317,6 +317,40 @@ describe('change password', () => {
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   });
 
+  it('keeps Change password off while every field is empty', async () => {
+    mockApi({
+      'GET /api/me': signedIn,
+      'PATCH /api/me': { status: 200, body: { user: alice } },
+    });
+    renderApp('/profile/password');
+    const user = userEvent.setup();
+
+    const current = await screen.findByLabelText('Current password');
+    const submit = screen.getByRole('button', { name: 'Change password' });
+    expect(submit).toBeDisabled();
+
+    await user.type(current, 'c');
+    expect(submit).toBeEnabled();
+
+    // Emptied again: nothing to change.
+    await user.type(current, '{Backspace}');
+    expect(submit).toBeDisabled();
+
+    // Any one of the three fields is enough.
+    await user.type(screen.getByLabelText('Confirm new password'), 'x');
+    expect(submit).toBeEnabled();
+    await user.clear(screen.getByLabelText('Confirm new password'));
+
+    // A finished change empties the fields, so the button is off once more.
+    await fillIn(user);
+    await user.click(submit);
+    const question = await findDialog('Change your password?');
+    await user.click(within(question).getByRole('button', { name: 'Change password' }));
+    const announcement = await findDialog('Password changed');
+    await user.click(within(announcement).getByRole('button', { name: 'OK' }));
+    expect(submit).toBeDisabled();
+  });
+
   it('shows what is wrong with the fields and asks nothing', async () => {
     const fetchMock = mockApi({ 'GET /api/me': signedIn });
     renderApp('/profile/password');
@@ -457,16 +491,23 @@ describe('log out', () => {
     return mockApi({ 'GET /api/me': { status: 200, body: { user: alice } }, ...extra });
   }
 
-  it('asks for confirmation before doing anything', async () => {
+  it('goes to the home page, then asks for confirmation before doing anything', async () => {
     const fetchMock = signedIn();
     renderApp('/profile');
     const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Your profile' });
 
-    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
 
+    // The question is asked over the home page, with the user still signed in.
     const dialog = screen.getByRole('dialog', { name: 'Log out?' });
     expect(dialog).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your profile' })).not.toBeInTheDocument();
+    expect(screen.getByText(`Welcome back, ${alice.displayName}.`)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    // The title is the whole question: no sentence under it.
+    expect(dialog.querySelector('p')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/logout', expect.anything());
   });
 
@@ -487,17 +528,7 @@ describe('log out', () => {
     );
   });
 
-  it('clears the signed-in user before the home page appears', async () => {
-    // Record every state the screen passes through, so a brief wrong frame cannot hide.
-    const frames: { home: boolean; signedIn: boolean }[] = [];
-    const observer = new MutationObserver(() => {
-      frames.push({
-        home: screen.queryByRole('heading', { name: 'Welcome' }) !== null,
-        signedIn: screen.queryByRole('link', { name: 'Profile' }) !== null,
-      });
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-
+  it('stays on the home page from the click to the end, and leaves nothing of the user there', async () => {
     let homeShownWhenServerWasAsked: boolean | undefined;
     signedIn({
       'POST /api/auth/logout': () => {
@@ -507,21 +538,34 @@ describe('log out', () => {
     });
     renderApp('/profile');
     const user = userEvent.setup();
+    const logOut = await screen.findByRole('button', { name: 'Log out' });
 
-    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    // Record every state the screen passes through, so a brief wrong frame cannot hide.
+    const frames: { home: boolean; signedIn: boolean; login: boolean }[] = [];
+    const observer = new MutationObserver(() => {
+      frames.push({
+        home: screen.queryByRole('heading', { name: 'Welcome' }) !== null,
+        signedIn: screen.queryByRole('link', { name: 'Profile' }) !== null,
+        login: screen.queryByRole('heading', { name: 'Log in' }) !== null,
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    await user.click(logOut);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log out' }));
-    await screen.findByRole('heading', { name: 'Welcome' });
+    await screen.findByRole('link', { name: 'Log in' });
     observer.disconnect();
 
-    // Order: the server ends the session, the user is cleared, and only then is home shown.
-    expect(homeShownWhenServerWasAsked).toBe(false);
-    expect(frames.filter((frame) => frame.home && frame.signedIn)).toEqual([]);
-    expect(frames.at(-1)).toEqual({ home: true, signedIn: false });
+    // Order: home is shown, the question is answered, the server ends the session, and the
+    // user is cleared. No other page shows on the way, the login page included.
+    expect(homeShownWhenServerWasAsked).toBe(true);
+    expect(frames.filter((frame) => !frame.home || frame.login)).toEqual([]);
+    expect(frames.at(-1)).toEqual({ home: true, signedIn: false, login: false });
     expect(screen.queryByText(alice.displayName, { exact: false })).not.toBeInTheDocument();
     expect(screen.queryByText(alice.email, { exact: false })).not.toBeInTheDocument();
   });
 
-  it('stays signed in on the same page when cancelled', async () => {
+  it('stays signed in, on the home page, when cancelled', async () => {
     const fetchMock = signedIn();
     renderApp('/profile');
     const user = userEvent.setup();
@@ -531,7 +575,8 @@ describe('log out', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(logOut).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/logout', expect.anything());
   });
@@ -545,7 +590,8 @@ describe('log out', () => {
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/logout', expect.anything());
   });
 });

@@ -6,14 +6,15 @@ Docker, with tests on both sides.
 **Pages:** home, register, log in, profile, change password.
 **Profile:** change your name and email. Save changes opens a dialog that asks for your
 current password; nothing is sent until you give it, and a wrong one keeps the dialog open for
-another try. A new email also signs out your other devices. Save changes stays disabled until
-something differs from what is saved.
+another try. A new email also signs out your other devices. Save changes stays disabled, and
+grey, until something differs from what is saved.
 **Change password** has its own page, linked from the profile. It has three fields: current
-password, new password, and the new password again; if the two do not match nothing is asked
-or sent. It then asks "Change your password?" before anything is sent, and says so in a second
+password, new password, and the new password again; its button stays disabled until something
+is typed in one of them. If the two new passwords do not match nothing is asked or sent. It then asks "Change your password?" before anything is sent, and says so in a second
 dialog once it is done. Your other devices are signed out.
 **Dark theme only.** There is no light theme and no theme setting.
-**Log out** asks for confirmation, then returns to the home page.
+**Log out** goes to the home page first, then asks "Log out?" there. Cancelling leaves you
+signed in on the home page.
 
 This is the simple version. Its bigger sibling,
 [react-webapp-plus](https://github.com/sbecker11/react-webapp-plus), adds Sign in with
