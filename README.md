@@ -305,7 +305,7 @@ to react-webapp-plus:
 | Docker containers | `react-webapp-basic-db-1` | `angular-webapp-basic-db-1` | `react-webapp-plus-db-1`, `-mail-1`, `-api-1`, `-web-1` |
 | Mail catcher | none | none | ports 1025 and 8025 |
 | Everything-in-Docker app | none | none | http://localhost:8080 |
-| Session cookie | `basic_sid` | `angular_basic_sid` | `plus_sid` |
+| Session cookie | `react_basic_sid` | `angular_basic_sid` | `plus_sid` |
 
 You can be signed in to all three in the same browser: each app has its own session cookie.
 That matters because browsers share cookies between every port on `localhost`. To move this

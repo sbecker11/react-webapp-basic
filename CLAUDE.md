@@ -29,7 +29,7 @@ rules follow:
   and the Compose project and databases have their own names, so this app runs side by side
   with react-webapp-plus (5173, 3000, 5432) and angular-webapp-basic (4202, 3004, 5434). Do
   not move them back to the defaults. The
-  session cookie is named `basic_sid` for the same reason: cookies ignore the port.
+  session cookie is named `react_basic_sid` for the same reason: cookies ignore the port.
 - One `.env` at the root configures both sides. `.env.example` documents every variable.
 - `client/vite.config.ts` reads that `.env` itself, for the ports only. Do not switch it to
   Vite's `loadEnv`: that copies `NODE_ENV=development` from the file into `vite build`, which
