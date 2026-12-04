@@ -101,6 +101,9 @@ Server request path: `http/*Routes.ts` → `services/auth.ts` → `repos/*.ts` �
   Log out keeps it in `Layout`, Change password in `auth/PasswordChange.tsx`, which sends the
   change and reports the result, done or refused, in a dialog on the home page. Neither ever
   returns to the page it started from.
+- **The README shows the pages** with the screenshots in `docs/screenshots/` (880 pixels wide,
+  at double density, with a made-up account). A change to how a page looks means taking that
+  page's screenshot again.
 - **Client validation mirrors the server** (`client/src/lib/validation.ts` and
   `server/src/http/validation.ts`). Change both together; the server is the authority.
 

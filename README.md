@@ -112,13 +112,29 @@ Folders: [http](server/src/http) · [services](server/src/services) ·
 ## What the app does
 
 **Pages:** home, register, log in, profile, change password.
+**Dark theme only.** There is no light theme and no theme setting.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="The home page, signed out" width="49%"> <img src="docs/screenshots/register.png" alt="The Register page, filled in" width="49%">
+</p>
+
 **Log in, Profile and Change password check their fields as you type.** Each field that is
 empty or wrong says so underneath, from the moment the page opens, and the page's button stays
 disabled, and grey, until every field is right. Optional fields may stay empty.
+
+<p align="center">
+  <img src="docs/screenshots/login.png" alt="The Log in page: the empty password field says it is required, the button is off, and the ? button has shown the saved hint" width="60%">
+</p>
+
 **Profile:** change your name and email. Save changes opens a dialog that asks for your
 current password; nothing is sent until you give it, and a wrong one keeps the dialog open for
 another try. A new email also signs out your other devices. Save changes also stays disabled
 until something differs from what is saved.
+
+<p align="center">
+  <img src="docs/screenshots/profile.png" alt="The profile page with nothing changed, so Save changes is off" width="49%"> <img src="docs/screenshots/profile-confirm.png" alt="The dialog that asks for the current password, showing the hint" width="49%">
+</p>
+
 **Change password** has its own page, linked from the profile. It has four fields: current
 password, new password, an optional hint for the new password, and the new password again;
 its button stays disabled until the three passwords are filled in and the two new ones match.
@@ -127,9 +143,14 @@ anything is sent; cancelling leaves you on the home page. Once it is done a seco
 says so, and your other devices are signed out. If the change is refused, a wrong current
 password for instance, a dialog on the home page gives the reason; you stay on the home page
 and the form does not keep what you typed.
-**Dark theme only.** There is no light theme and no theme setting.
+
+<p align="center">
+  <img src="docs/screenshots/change-password.png" alt="The Change password page: the two new passwords differ, so the button is off" width="49%"> <img src="docs/screenshots/change-password-confirm.png" alt="The question Change your password? asked over the home page" width="49%">
+</p>
+
 **Password fields** have an eye button at their right edge that shows what was typed and
 hides it again. Every password field has one, the dialogs' included.
+
 **Password hint (optional).** You can save a reminder for your password when you register,
 and a new one whenever you change the password; a new password with no hint clears the old
 hint. When a hint is saved, a **?** button to the left of the eye on every "Current password"
@@ -138,8 +159,17 @@ The login page has the same **?** on its Password field: it appears a moment aft
 typing an email that has a hint, and goes when the email changes. That means anyone who types
 your email there can read your hint, so write one that helps only you.
 The hint is stored as written, so one that contains the password is refused.
+
 **Log out** goes to the home page first, then asks "Log out?" there. Cancelling leaves you
 signed in on the home page.
+
+**When a service is down** the page says which one, in a dialog, and turns off the buttons
+that cannot work until it is back. It keeps checking by itself. More under
+[Design decisions](#design-decisions).
+
+<p align="center">
+  <img src="docs/screenshots/service-unavailable.png" alt="The Service unavailable dialog, naming the database" width="60%">
+</p>
 
 This is the simple version. Its bigger sibling,
 [react-webapp-plus](https://github.com/sbecker11/react-webapp-plus), adds Sign in with
@@ -185,11 +215,19 @@ terminal, `npm run stop` does both.
 
 ## The commands
 
+Run every command from the repository root. The project is one npm workspace with two
+halves, `server` and `client`, so one `npm install` at the root installs both.
+
+### Everyday commands
+
+These are the scripts in the root `package.json`.
+
 | Command | What it does |
 |---|---|
-| `npm run db:up` | Start PostgreSQL in Docker and wait until it is ready |
+| `npm install` | Install the dependencies of both halves. First time, and after pulling changes to a `package.json` |
+| `npm run db:up` | Check that the database port is free, then start PostgreSQL in Docker and wait until it is ready |
 | `npm run db:down` | Stop PostgreSQL (your data is kept) |
-| `npm run dev` | Start PostgreSQL if it is not running, then the API and the web app, and open the app in your browser; both reload when you save a file |
+| `npm run dev` | Start PostgreSQL if it is not running, then the API and the web app, and open the app in your browser; both reload when you save a file. npm runs the `predev` script first by itself: that is the port check and the PostgreSQL start |
 | `npm run dev:stop` | Stop the API and the web app from any terminal. PostgreSQL keeps running. Only stops servers running from this folder (macOS and Linux) |
 | `npm run stop` | Stop everything from any terminal: the API, the web app and PostgreSQL (your data is kept) |
 | `npm run list-users` | Print every user's id, name, email and creation date in the terminal |
@@ -198,7 +236,42 @@ terminal, `npm run stop` does both.
 | `npm run health-check` | Say whether the API server and the database are up, and how to start whichever is not. Exits with 1 if either is down |
 | `npm test` | Run all tests (needs `db:up` first; if the database does not answer it says so in one line and runs no tests), each half followed by a coverage table. Browsable pages go to `server/coverage/` and `client/coverage/` |
 | `npm run typecheck` | Check types in both halves |
-| `npm run build` | Production build of both halves |
+| `npm run build` | Production build of both halves, into `server/dist` and `client/dist` |
+
+The `--` in a command hands what follows to the script instead of to npm.
+
+### One half at a time
+
+Each half has scripts of its own. `-w server` or `-w client` picks the half
+(`-w` is short for `--workspace`).
+
+| Command | What it does |
+|---|---|
+| `npm run dev -w server` | The API alone, on port 3002, restarting when you save a file. It does not check the ports or start PostgreSQL: run `npm run db:up` first |
+| `npm run build -w server` | Compile the API to JavaScript in `server/dist` |
+| `npm run start -w server` | Run the compiled API (`node dist/server.js`), with no reload. Build first. It reads the same `.env` |
+| `npm test -w server` | The server tests only, with coverage |
+| `npm run test:check-db -w server` | The check `npm test` makes first: is the test database reachable? Says nothing when it is |
+| `npm run typecheck -w server` | Check the server's types |
+| `npm run check-ports -w server -- dev` | The check `npm run dev` makes first: are the three ports free? Says nothing when they are. With `db` in place of `dev`, only the database port, as `npm run db:up` does |
+| `npm run dev:stop -w server`, `list-users`, `delete-user-email`, `force-password`, `health-check` | What the root commands of the same names run. Use the root ones |
+| `npm run dev -w client` | The web app alone: the Vite dev server on port 5175, opened in your browser once the API answers |
+| `npm run build -w client` | Check the client's types, then make the production build (`vite build`) in `client/dist` |
+| `npm run preview -w client` | Serve that production build at http://localhost:4173, to see it as it would ship. Build first, and have the API running: `/api` is forwarded to it as in `dev` |
+| `npm test -w client` | The client tests only, with coverage |
+| `npm run typecheck -w client` | Check the client's types |
+
+### With npx
+
+`npx` runs a tool that `npm install` put in `node_modules` directly, without a script. It is
+the way to run part of the tests.
+
+| Command | What it does |
+|---|---|
+| `npx -w server vitest run test/auth.test.ts` | One server test file, once, without coverage. Needs `db:up`, as all server tests do |
+| `npx -w server vitest` | The server tests in watch mode: they run again when you save a file. `q` quits |
+| `npx -w client vitest run src/pages/LoginPage.test.tsx` | One client test file, once, without coverage |
+| `npx -w client vitest` | The client tests in watch mode |
 
 ## How it fits together
 
